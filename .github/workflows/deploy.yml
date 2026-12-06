@@ -68,8 +68,9 @@ jobs:
 
       # The database moves first, so new code never runs on the old schema. If this
       # step fails, nothing below runs and production keeps the previous version.
-      # Dependencies are installed for the API only, and the secret is given to the
-      # migrate step alone, so no install script ever runs with it in its environment.
+      # Dependencies are installed for the API only. The secret reaches the check
+      # step above, which only tests that it is not empty, and the migrate step, but
+      # not the install step, so no install script runs with it in its environment.
       - name: Install API dependencies from the lockfile
         run: pnpm install --frozen-lockfile --filter "api..."
 
@@ -80,7 +81,7 @@ jobs:
 
       # Puts the checkout back to what git tracks, so the deploys upload only source.
       - name: Remove installed dependencies
-        run: git clean -ffdx
+        run: git clean -fdx
 
       # Both deploys run from the repo root, where the project's Root Directory
       # setting resolves. Vercel builds on its side from this checkout.

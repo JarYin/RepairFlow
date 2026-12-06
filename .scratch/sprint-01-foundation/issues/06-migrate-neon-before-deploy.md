@@ -24,7 +24,7 @@
 **สิ่งที่ทำแล้ว:**
 
 - `apps/api/scripts/migrate-production.mjs` และสคริปต์ `db:migrate:production`: ห่อ `drizzle-kit migrate` โดยปฏิเสธเมื่อ `MIGRATION_DATABASE_URL` ว่าง ไม่ใช่ URL หรือ host มี `-pooler` เหตุผลข้อแรกคือ `drizzle.config.ts` ถอยไปใช้ Postgres ในเครื่องเมื่อค่าว่าง ซึ่งใน pipeline ควรล้มเหลวมากกว่า migrate ฐานข้อมูลอื่นเงียบ ๆ ข้อความไม่แสดง URL
-- `.github/workflows/deploy.yml`: ลำดับคือตรวจค่า, ติดตั้ง Vercel CLI, ติดตั้ง dependency ของ API, migrate, `git clean -ffdx`, deploy API, deploy Web, smoke test เพิ่ม `MIGRATION_DATABASE_URL` ในขั้นตรวจค่า และส่ง secret ให้ขั้น migrate ขั้นเดียว ขั้นติดตั้ง dependency ไม่เห็น secret
+- `.github/workflows/deploy.yml`: ลำดับคือตรวจค่า, ติดตั้ง Vercel CLI, ติดตั้ง dependency ของ API, migrate, `git clean -fdx`, deploy API, deploy Web, smoke test เพิ่ม `MIGRATION_DATABASE_URL` ในขั้นตรวจค่า โดย secret ไปถึงขั้นตรวจค่า (ตรวจแค่ว่าไม่ว่าง) และขั้น migrate ส่วนขั้นติดตั้ง dependency ไม่เห็น secret
 - `README.md`: หัวข้อ "ฐานข้อมูลบน Neon" (role สองตัว, ขั้นตั้งค่าครั้งแรก, กติกา migration) และแถว secret ใหม่
 - `apps/api/test/migrate-production.integration-spec.ts`: 7 เทสต์ รันใน CI ทุก PR กับ Postgres ใน container
 
@@ -34,6 +34,7 @@
 - รันซ้ำเมื่อไม่มีอะไรใหม่: exit code 0
 - migration ที่ล้มเหลว (ตารางที่ migration จะสร้างมีอยู่แล้ว): exit code ไม่ใช่ 0 และตารางประวัติ `drizzle.__drizzle_migrations` ว่าง
 - ค่าว่าง, ไม่ตั้งค่า, URL ที่ parse ไม่ได้ และ host แบบ pooler: ล้มเหลวโดยไม่ต่อฐานข้อมูล และไม่แสดงรหัสผ่าน
+- เพิ่มหลัง code review: สคริปต์ปฏิเสธ URL ที่ไม่ใช่ `postgres://` หรือไม่มี host, `git clean` ไม่ใช้ `-ff` เพื่อไม่ลบ git repo ซ้อน, README มีกติกาเรื่องลำดับเวลาของไฟล์ migration (Drizzle ข้ามไฟล์ที่เก่ากว่า migration ล่าสุดที่รันแล้วโดยไม่เตือน)
 - ทำให้พังโดยตั้งใจ: เอา guard ค่าว่างออก (2 เทสต์ล้ม), เอา guard pooler ออก (1 เทสต์ล้ม), กลืน exit code ของ migrate (1 เทสต์ล้ม) แล้วคืนค่าแล้วผ่านครบ 26 ข้อ
 - `pnpm lint`, `tsc --noEmit`, `pnpm depcruise`, เทสต์ unit, e2e และ integration ผ่าน
 
@@ -55,5 +56,5 @@
 
 **เรื่องที่ควรรู้:**
 
-- `git clean -ffdx` หลังขั้น migrate ลบไฟล์ที่ git ไม่ได้ติดตามทั้งหมดใน checkout เพื่อให้การอัปโหลดไป Vercel เหมือนเดิมคือมีแต่ซอร์ส ไม่ได้ตรวจว่า Vercel CLI ข้าม `node_modules` เองอยู่แล้วหรือไม่ จึงเลือกทางที่ไม่ต้องพึ่งข้อนั้น
+- `git clean -fdx` หลังขั้น migrate ลบไฟล์ที่ git ไม่ได้ติดตามทั้งหมดใน checkout เพื่อให้การอัปโหลดไป Vercel เหมือนเดิมคือมีแต่ซอร์ส ไม่ได้ตรวจว่า Vercel CLI ข้าม `node_modules` เองอยู่แล้วหรือไม่ จึงเลือกทางที่ไม่ต้องพึ่งข้อนั้น
 - ถ้า migrate สำเร็จแต่ deploy API ล้มเหลว ฐานข้อมูลจะใหม่กว่าโค้ดบน production ซึ่งเป็นเหตุผลของกติกา "เข้ากันได้กับโค้ดเวอร์ชันก่อนหน้า" ใน README

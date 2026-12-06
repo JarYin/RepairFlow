@@ -123,7 +123,8 @@ describe('the migrate step of the deploy pipeline', () => {
   it('fails, and keeps the failed migration out of the history, when a migration cannot be applied', async () => {
     const database = await createDatabase();
     // The state a half-applied or hand-edited database could be in: the table the
-    // migration creates is already there.
+    // migration creates is already there. When the spike table goes away (ticket 10),
+    // point this at a table that a remaining migration creates.
     await inDatabase(database, (client) =>
       client.query('CREATE TABLE spike_shop_rows (already_here int)'),
     );
@@ -165,6 +166,17 @@ describe('the migrate step of the deploy pipeline', () => {
     expect(code).not.toBe(0);
     expect(output).toContain('pooler');
     // The URL carries the password, so it must never be echoed.
+    expect(output).not.toContain('secret-value');
+  });
+
+  it('refuses a URL that is not a Postgres connection', async () => {
+    const { code, output } = await runScript({
+      MIGRATION_DATABASE_URL:
+        'https://user:secret-value@example.com/repairflow',
+    });
+
+    expect(code).not.toBe(0);
+    expect(output).toContain('MIGRATION_DATABASE_URL');
     expect(output).not.toContain('secret-value');
   });
 

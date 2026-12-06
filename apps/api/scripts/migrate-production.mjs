@@ -22,12 +22,19 @@ if (!url) {
   fail('MIGRATION_DATABASE_URL is not set, so there is no database to migrate');
 }
 
-let hostname;
+let parsed;
 try {
-  hostname = new URL(url).hostname;
+  parsed = new URL(url);
 } catch {
   fail('MIGRATION_DATABASE_URL is not a valid connection URL');
 }
+if (
+  !['postgres:', 'postgresql:'].includes(parsed.protocol) ||
+  !parsed.hostname
+) {
+  fail('MIGRATION_DATABASE_URL must be a postgres:// URL with a host');
+}
+const { hostname } = parsed;
 
 // Neon puts "-pooler" in the host name of the pooled endpoint, and only there.
 if (hostname.includes('-pooler')) {
