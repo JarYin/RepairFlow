@@ -8,7 +8,7 @@
 
 เจ้าของโปรเจกต์ต้องอ่านโค้ดทุกบรรทัดและอธิบายได้ว่าทำไมถึงถูก
 
-- [ ] Docker Compose เปิด Postgres รุ่นหลักเดียวกับ Neon
+- [x] Docker Compose เปิด Postgres รุ่นหลักเดียวกับ Neon
 - [x] รัน migration ในเครื่องได้ด้วยคำสั่งเดียว
 - [x] Migration สร้าง `app_tenant` แบบไม่มีรหัสผ่าน และตารางทดลองที่เปิด RLS กับ `FORCE`
 - [x] โมดูล `database` ใช้ `pg` Pool กับ `attachDatabasePool` และส่ง transaction ต่อผ่าน AsyncLocalStorage ตาม ADR-0002
@@ -40,7 +40,13 @@ pnpm test:integration
 
 ### ช่องที่ยังไม่ติ๊ก
 
-- **รุ่น Postgres:** ใช้ `postgres:18-alpine` (ได้ 18.6) เพราะ [เอกสาร Neon CLI](https://neon.com/docs/cli/projects) ระบุว่าโปรเจกต์ใหม่ใช้ Postgres 18 เป็นค่าเริ่มต้น เจ้าของโปรเจกต์ต้องยืนยันว่าโปรเจกต์ Neon จริงเป็นรุ่น 18 ด้วย เพราะ Neon เปลี่ยนรุ่นหลักของโปรเจกต์ภายหลังไม่ได้
+ไม่มี
+
+### การยืนยันรุ่น Postgres
+
+ใช้ `postgres:18-alpine` (ได้ 18.6) เพราะ [เอกสาร Neon CLI](https://neon.com/docs/cli/projects) ระบุว่าโปรเจกต์ใหม่ใช้ Postgres 18 เป็นค่าเริ่มต้น เจ้าของโปรเจกต์ตรวจโปรเจกต์ Neon จริงแล้วและยืนยันว่าเป็นรุ่น 18 (2026-12-06) Neon เปลี่ยนรุ่นหลักของโปรเจกต์ภายหลังไม่ได้ จึงต้องคงรุ่นใน `compose.yaml` ให้ตรงกัน
+
+สถานะยังเป็น `ready-for-human` จนกว่าเจ้าของโปรเจกต์จะอ่านโค้ดครบตามลำดับด้านบน
 
 ### หลักฐาน CI
 

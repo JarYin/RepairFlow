@@ -20,6 +20,13 @@
 
 ## Comments
 
+**การตัดสินใจของเจ้าของโปรเจกต์ (2026-12-06): เลื่อนการ deploy ขึ้น Vercel ไปหลังจบ Sprint 1**
+
+- ช่วงนี้ตรวจทุกอย่างด้วย Docker และ CI ก่อน (Postgres ใน container, integration test, build image ของ API, Playwright) ยังไม่ merge เข้า `main` และยังไม่สร้างโปรเจกต์ Vercel หรือ GitHub Environment `production`
+- เมื่อ Sprint 1 ครบแล้วจึง deploy ขึ้น Vercel จากนั้นทยอย deploy ทีละ Sprint ต่อไป
+- เรื่อง CORS: การออกแบบนี้กันไว้แล้ว เพราะ browser เรียกแค่โดเมนของ Web และ `rewrites()` ใน `apps/web/next.config.ts` ส่ง `/api/*` ต่อไปยัง API ฝั่ง server จึงไม่มี request ข้ามโดเมนจาก browser ไม่ต้องแก้ไฟล์นี้ ต้องตั้ง `API_ORIGIN` ตอน build เท่านั้น (ในเครื่องใช้ `http://localhost:4000` อัตโนมัติ)
+- ผลที่ตามมา: ทุกช่องด้านล่างและตั๋ว 06, 07, 08, 09, 10, 14 ที่ต้องพิสูจน์บน production จะยังไม่ผ่านใน Sprint นี้ตามกำหนดเดิม ตั๋วเหล่านั้นและเกณฑ์จบของ Sprint 1 ใน Roadmap ("PR ตัวอย่างขึ้น production ได้จนผ่าน smoke test") ต้องตัดสินใหม่ว่าจะเลื่อนหรือเปลี่ยนเกณฑ์ ซึ่งยังไม่ได้แก้
+
 **สถานะ:** โค้ดและ config เสร็จเท่าที่ทำได้โดยไม่มีบัญชี Vercel ยังไม่มีการ deploy จริง ไม่มีการ merge เข้า `main` จึงยังไม่ติ๊กรายการใดเลย และยังไม่มีข้อใดยืนยันได้ว่าใช้งานได้บน production
 
 **สิ่งที่ทำแล้ว:** `.github/workflows/deploy.yml`, `apps/api/vercel.json`, `apps/web/vercel.json`, smoke test ใน `apps/web/smoke` และ `README.md`
