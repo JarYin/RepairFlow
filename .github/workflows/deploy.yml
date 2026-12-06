@@ -1,0 +1,108 @@
+name: Deploy
+
+# Merging to main is what starts production. Steps run in order in one job, so a
+# failed step stops every step after it: migrate, deploy, smoke test. One deploy
+# publishes both services (api and web) of the single Vercel project, see vercel.json.
+# Setup and rollback are in the README.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One deploy at a time, oldest merge first. queue: max keeps every waiting run:
+# without it GitHub cancels a waiting run as soon as a newer one starts waiting.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+  queue: max
+
+env:
+  VERCEL_CLI_VERSION: 65.9.0
+  VERCEL_TELEMETRY_DISABLED: "1"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Stops here, before anything changes, while the Environment is incomplete.
+      - name: Check that the production configuration is set
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          PRODUCTION_ORIGIN: ${{ vars.PRODUCTION_ORIGIN }}
+        run: |
+          missing=0
+          for name in VERCEL_TOKEN MIGRATION_DATABASE_URL VERCEL_ORG_ID VERCEL_PROJECT_ID \
+            PRODUCTION_ORIGIN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set in the GitHub Environment production"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      # Takes the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # Outside the workspace, so it cannot touch the lockfile or the upload to Vercel.
+      - name: Install Vercel CLI
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vercel-cli" --ignore-scripts --no-audit --no-fund "vercel@$VERCEL_CLI_VERSION"
+          echo "$RUNNER_TEMP/vercel-cli/node_modules/.bin" >> "$GITHUB_PATH"
+
+      # The database moves first, so new code never runs on the old schema. If this
+      # step fails, nothing below runs and production keeps the previous version.
+      # Dependencies are installed for the API only. The secret reaches the check
+      # step above, which only tests that it is not empty, and the migrate step, but
+      # not the install step, so no install script runs with it in its environment.
+      - name: Install API dependencies from the lockfile
+        run: pnpm install --frozen-lockfile --filter "api..."
+
+      - name: Migrate the database
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: pnpm --filter api db:migrate:production
+
+      # Puts the checkout back to what git tracks, so the deploy uploads only source.
+      - name: Remove installed dependencies
+        run: git clean -fdx
+
+      # Runs from the repo root, where the project's Root Directory setting resolves.
+      # Vercel builds both services on its side from this checkout. API_ORIGIN is not
+      # passed: the top-level rewrites in vercel.json route /api/* to the api service.
+      - name: Deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: >
+          vercel deploy --prod --yes --logs
+          --build-env ENABLE_EXPERIMENTAL_COREPACK=1
+          --meta gitSha="$GITHUB_SHA"
+
+      # Installed only now, after the deploy, which uploads nothing but the checkout.
+      - name: Install dependencies from the lockfile
+        run: pnpm install --frozen-lockfile --filter "web..."
+
+      - name: Install Playwright browser
+        run: pnpm --filter web exec playwright install --with-deps chromium
+
+      - name: Smoke test production
+        env:
+          SMOKE_BASE_URL: ${{ vars.PRODUCTION_ORIGIN }}
+        run: pnpm test:smoke
