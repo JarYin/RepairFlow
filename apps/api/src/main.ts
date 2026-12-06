@@ -7,4 +7,8 @@ async function bootstrap() {
   configureApp(app);
   await app.listen(process.env.PORT ?? 4000);
 }
-await bootstrap();
+// Not awaited, on purpose. Vercel loads this file with `await import(...)` and then
+// waits for a server to start listening. A top-level `await bootstrap()` held the
+// import open, and every request failed with INTERNAL_FUNCTION_INVOCATION_FAILED
+// ("Application initialization timed out") although Nest had logged that it started.
+void bootstrap();

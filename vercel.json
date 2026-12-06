@@ -6,7 +6,7 @@
       "root": "apps/api",
       "framework": "nestjs",
       "installCommand": "pnpm install --frozen-lockfile --filter api...",
-      "buildCommand": "pnpm --filter api... build"
+      "buildCommand": "echo \"api: bundled by Vercel from src/main.ts\""
     },
     "web": {
       "root": "apps/web",

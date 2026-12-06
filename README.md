@@ -27,6 +27,8 @@
 
 Service, การ route, framework, คำสั่ง install และ build อยู่ใน [`vercel.json`](vercel.json) ที่ root: `/api/*` ไปที่ service `api` ส่วนทุกพาธอื่นไปที่ `web` ทั้งสองอยู่บนโดเมนเดียวกัน ไม่มี binding เพราะ service ไม่เรียกกันฝั่งเซิร์ฟเวอร์ ส่วนรุ่น Node อยู่ใน `engines` ของ `package.json` ไฟล์ `vercel.json` ปิด deployment จาก Git ไว้แล้วเผื่อมีการเชื่อม repo ภายหลัง จึงไม่มีทั้ง auto-deploy และ Preview Deployment จากการ push
 
+**ข้อควรรู้เรื่อง API บน Vercel (ลองจริงแล้ว):** service `api` ตั้ง `buildCommand` เป็นคำสั่งที่ไม่ทำอะไร เพื่อให้ Vercel bundle จาก `src/main.ts` เอง ถ้าตั้งเป็น `nest build` Vercel จะเอาเนื้อหา `dist/` ไปวางที่รากของ function แต่ไม่พา `node_modules` ตามไป (ผังไฟล์ไม่ตรงกันใน monorepo) function จึงล้มด้วย `Cannot find package '@nestjs/core'` และ `src/main.ts` ต้องเรียก `void bootstrap()` ไม่ใช่ `await bootstrap()` ระดับบนสุด ไม่งั้น Vercel รอ server ไม่เจอและตอบ `INTERNAL_FUNCTION_INVOCATION_FAILED` ส่วน typecheck และ build จริงของ API ทำใน CI และ Dockerfile ไม่ได้ทำบน Vercel
+
 Environment variable ของ Vercel เป็นของโปรเจกต์ ทั้งสอง service จึงเห็นชุดเดียวกัน ตั้งใน Production เท่านั้น:
 
 | ชื่อ | ค่า | ถ้าไม่ตั้ง |
