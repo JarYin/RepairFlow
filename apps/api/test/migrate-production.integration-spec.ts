@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
 
@@ -13,6 +14,31 @@ const SCRIPT = fileURLToPath(
 const API_DIR = fileURLToPath(new URL('..', import.meta.url));
 
 const SERVER = 'postgres://postgres@127.0.0.1:5432';
+
+const migrationsDir = new URL('../drizzle/', import.meta.url);
+
+// A table that the first migration creates, read from the file so no test names it. Only
+// the failure test below uses it, by creating the table first so that migration fails.
+// That still works after a newer migration drops the table, because the first migration
+// stays in the history and still creates it.
+const FIRST_MIGRATION_TABLE = (() => {
+  const file = readdirSync(migrationsDir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()[0];
+  const match = /CREATE TABLE (\w+)/.exec(
+    readFileSync(new URL(file, migrationsDir), 'utf8'),
+  );
+  if (!match) throw new Error(`${file} creates no table`);
+  return match[1];
+})();
+
+// How many migrations the deploy must record. Counted from the journal, so the test
+// does not name any table and does not depend on what a migration leaves behind.
+const MIGRATION_COUNT = (
+  JSON.parse(
+    readFileSync(new URL('meta/_journal.json', migrationsDir), 'utf8'),
+  ) as { entries: unknown[] }
+).entries.length;
 
 // Not a superuser, like the Migration role on Neon. It owns the throwaway database
 // and may create roles, which the first migration needs for app_tenant.
@@ -82,13 +108,12 @@ describe('the migrate step of the deploy pipeline', () => {
     }
   };
 
-  const tableExists = (database: string, table: string) =>
+  const appliedMigrations = (database: string) =>
     inDatabase(database, async (client) => {
-      const { rows } = await client.query<{ found: string | null }>(
-        'SELECT to_regclass($1) AS found',
-        [`public.${table}`],
+      const { rows } = await client.query<{ count: number }>(
+        'SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations',
       );
-      return rows[0].found !== null;
+      return rows[0].count;
     });
 
   it('applies the migrations with a role that is not a superuser', async () => {
@@ -99,7 +124,7 @@ describe('the migrate step of the deploy pipeline', () => {
     });
 
     expect({ code, output }).toMatchObject({ code: 0 });
-    expect(await tableExists(database, 'spike_shop_rows')).toBe(true);
+    expect(await appliedMigrations(database)).toBe(MIGRATION_COUNT);
 
     const { rows } = await admin.query(
       `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'app_tenant'`,
@@ -123,10 +148,9 @@ describe('the migrate step of the deploy pipeline', () => {
   it('fails, and keeps the failed migration out of the history, when a migration cannot be applied', async () => {
     const database = await createDatabase();
     // The state a half-applied or hand-edited database could be in: the table the
-    // migration creates is already there. When the spike table goes away (ticket 10),
-    // point this at a table that a remaining migration creates.
+    // migration creates is already there.
     await inDatabase(database, (client) =>
-      client.query('CREATE TABLE spike_shop_rows (already_here int)'),
+      client.query(`CREATE TABLE ${FIRST_MIGRATION_TABLE} (already_here int)`),
     );
 
     const { code } = await runScript({
@@ -134,13 +158,7 @@ describe('the migrate step of the deploy pipeline', () => {
     });
 
     expect(code).not.toBe(0);
-    const applied = await inDatabase(database, async (client) => {
-      const { rows } = await client.query(
-        'SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations',
-      );
-      return rows[0].count;
-    });
-    expect(applied).toBe(0);
+    expect(await appliedMigrations(database)).toBe(0);
   });
 
   it('fails without a URL instead of falling back to the local database', async () => {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { sql } from 'drizzle-orm';
-import { Pool } from 'pg';
+import { Client, Pool } from 'pg';
 import { DatabaseModule } from '../src/database/database.module.js';
 import { DatabaseService } from '../src/database/database.service.js';
 
@@ -10,6 +10,9 @@ import { DatabaseService } from '../src/database/database.service.js';
 // superusers skip RLS entirely and would make every assertion below meaningless.
 const APP_TENANT_URL = 'postgres://app_tenant@127.0.0.1:5432/repairflow';
 
+// Creates the table below, which app_tenant cannot do. Same local Postgres, same rule.
+const ADMIN_URL = 'postgres://postgres@127.0.0.1:5432/repairflow';
+
 // The SQLSTATE Postgres raises when a row fails a policy's WITH CHECK.
 const INSUFFICIENT_PRIVILEGE = '42501';
 
@@ -17,18 +20,52 @@ describe('running work in a Shop transaction', () => {
   const pool = new Pool({ connectionString: APP_TENANT_URL, max: 4 });
   const database = new DatabaseService(pool);
 
-  afterAll(() => pool.end());
+  // The tests make their own table, shaped like a Shop table in docs/erd.md, so they
+  // depend on no table that a migration creates. The policy is the one every Shop
+  // table will carry. NULLIF is required: after SET LOCAL, an unset setting reads ''.
+  const admin = new Client({ connectionString: ADMIN_URL });
+
+  beforeAll(async () => {
+    await admin.connect();
+    await admin.query('DROP TABLE IF EXISTS rls_test_shop_rows');
+    await admin.query(`
+      CREATE TABLE rls_test_shop_rows (
+        shop_id uuid NOT NULL,
+        id uuid NOT NULL DEFAULT gen_random_uuid(),
+        note text NOT NULL,
+        PRIMARY KEY (shop_id, id)
+      )`);
+    await admin.query(
+      'ALTER TABLE rls_test_shop_rows ENABLE ROW LEVEL SECURITY',
+    );
+    await admin.query(
+      'ALTER TABLE rls_test_shop_rows FORCE ROW LEVEL SECURITY',
+    );
+    await admin.query(`
+      CREATE POLICY shop_isolation ON rls_test_shop_rows TO app_tenant
+        USING (shop_id = NULLIF(current_setting('app.shop_id', true), '')::uuid)
+        WITH CHECK (shop_id = NULLIF(current_setting('app.shop_id', true), '')::uuid)`);
+    await admin.query(
+      'GRANT SELECT, INSERT, UPDATE, DELETE ON rls_test_shop_rows TO app_tenant',
+    );
+  });
+
+  afterAll(async () => {
+    await pool.end();
+    await admin.query('DROP TABLE IF EXISTS rls_test_shop_rows');
+    await admin.end();
+  });
 
   // All test data goes in through app_tenant under RLS, and every test uses fresh
   // Shops. Rows from other tests stay committed, which is what a leak would expose.
   const insertNote = (shopId: string, note: string) =>
     database.tx.execute(
-      sql`INSERT INTO spike_shop_rows (shop_id, note) VALUES (${shopId}, ${note})`,
+      sql`INSERT INTO rls_test_shop_rows (shop_id, note) VALUES (${shopId}, ${note})`,
     );
 
   const visibleNotes = async () => {
     const { rows } = await database.tx.execute<{ note: string }>(
-      sql`SELECT note FROM spike_shop_rows ORDER BY note`,
+      sql`SELECT note FROM rls_test_shop_rows ORDER BY note`,
     );
     return rows.map((row) => row.note);
   };
@@ -123,11 +160,13 @@ describe('running work in a Shop transaction', () => {
       const pidBefore = await backendPid();
       await oneConnection.runInShopTransaction(shopId, () =>
         oneConnection.tx.execute(
-          sql`INSERT INTO spike_shop_rows (shop_id, note) VALUES (${shopId}, 'kept')`,
+          sql`INSERT INTO rls_test_shop_rows (shop_id, note) VALUES (${shopId}, 'kept')`,
         ),
       );
 
-      const { rows } = await onePool.query('SELECT note FROM spike_shop_rows');
+      const { rows } = await onePool.query(
+        'SELECT note FROM rls_test_shop_rows',
+      );
 
       expect(rows).toEqual([]);
       await expect(backendPid()).resolves.toBe(pidBefore);
@@ -144,13 +183,13 @@ describe('running work in a Shop transaction', () => {
 
     try {
       const { rows } = await freshPool.query(
-        'SELECT note FROM spike_shop_rows',
+        'SELECT note FROM rls_test_shop_rows',
       );
       expect(rows).toEqual([]);
 
       await expect(
         freshPool.query(
-          'INSERT INTO spike_shop_rows (shop_id, note) VALUES ($1, $2)',
+          'INSERT INTO rls_test_shop_rows (shop_id, note) VALUES ($1, $2)',
           [randomUUID(), 'no Shop set'],
         ),
       ).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
@@ -319,8 +358,10 @@ describe('running work in a Shop transaction', () => {
           AND NOT a.attisdropped`,
     );
 
+    // The test's own table, so this only proves the query finds Shop tables at all. The
+    // line after it is the check on the tables that migrations create.
     expect(rows).toContainEqual({
-      table: 'spike_shop_rows',
+      table: 'rls_test_shop_rows',
       enabled: true,
       forced: true,
     });
