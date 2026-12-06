@@ -4,7 +4,7 @@
 
 ## Deploy
 
-เมื่อ merge เข้า `main` workflow [`deploy.yml`](.github/workflows/deploy.yml) จะ deploy API, deploy Web แล้วรัน smoke test บนโดเมน production ตามลำดับ ถ้าขั้นใดล้มเหลวจะไม่ทำขั้นถัดไป และ GitHub จะแจ้งเตือนว่า workflow ล้มเหลว
+เมื่อ merge เข้า `main` workflow [`deploy.yml`](.github/workflows/deploy.yml) จะ migrate ฐานข้อมูล Neon, deploy API, deploy Web แล้วรัน smoke test บนโดเมน production ตามลำดับ ถ้าขั้นใดล้มเหลวจะไม่ทำขั้นถัดไป และ GitHub จะแจ้งเตือนว่า workflow ล้มเหลว
 
 > ยังไม่เคยรัน workflow นี้จริง ต้องตั้งค่าตามหัวข้อด้านล่างก่อน merge เข้า `main` ครั้งแรก
 
@@ -28,6 +28,7 @@ Framework, คำสั่ง install และ build อยู่ใน `vercel
 | ชนิด | ชื่อ | ค่า |
 |---|---|---|
 | Secret | `VERCEL_TOKEN` | token ของบัญชี Vercel |
+| Secret | `MIGRATION_DATABASE_URL` | connection แบบตรง (host ไม่มี `-pooler`) ของ Migration role บน Neon ดูหัวข้อ [ฐานข้อมูลบน Neon](#ฐานข้อมูลบน-neon) |
 | Variable | `VERCEL_ORG_ID` | ID ของบัญชีหรือทีมบน Vercel |
 | Variable | `VERCEL_API_PROJECT_ID` | Project ID ของ API |
 | Variable | `VERCEL_WEB_PROJECT_ID` | Project ID ของ Web |
@@ -41,6 +42,37 @@ Web อ่าน `API_ORIGIN` ตอน build และ workflow เป็นผ
 ```bash
 SMOKE_BASE_URL=https://<web>.vercel.app pnpm test:smoke
 ```
+
+## ฐานข้อมูลบน Neon
+
+> ยังไม่เคย migrate Neon จริง ทุกข้อด้านล่างที่เกี่ยวกับสิทธิ์ของ role บน Neon เขียนจากเอกสาร และต้องยืนยันตอนรัน workflow ครั้งแรก
+
+ขั้น `Migrate the database` ของ workflow รันก่อน deploy ทุกครั้ง ผ่านสคริปต์ [`migrate-production.mjs`](apps/api/scripts/migrate-production.mjs) ถ้า migration ล้มเหลว ขั้นถัดไปจะไม่รัน production จึงยังเป็นโค้ดเวอร์ชันเดิม สคริปต์ปฏิเสธ (ก่อนต่อฐานข้อมูล) เมื่อ `MIGRATION_DATABASE_URL` ว่าง ไม่ใช่ URL หรือชี้ไปที่ pooler และไม่เคยแสดง URL ในข้อความ เพราะ URL มีรหัสผ่าน
+
+ใช้ role สองตัวที่ทำหน้าที่ต่างกัน:
+
+| Role | ใช้ทำอะไร | Connection | เก็บไว้ที่ |
+|---|---|---|---|
+| Migration role | migrate ใน workflow เท่านั้น | แบบตรง (host ไม่มี `-pooler`) | Secret `MIGRATION_DATABASE_URL` ของ Environment `production` |
+| `app_tenant` | API ตอนทำงาน ต้องไม่มี `BYPASSRLS` | ผ่าน pooler (host มี `-pooler`) | ตัวแปร `DATABASE_URL` ของโปรเจกต์ API บน Vercel (Production เท่านั้น) |
+
+ขั้นตอนตั้งค่าครั้งแรก (เจ้าของโปรเจกต์ทำเอง เพราะรหัสผ่านห้ามอยู่ใน repo):
+
+1. สร้างโปรเจกต์ Neon รุ่น Postgres 18 ให้ตรงกับ `compose.yaml`
+2. สร้าง Migration role และตั้งรหัสผ่านใน Neon Console คัดลอก connection string แบบ **ไม่เปิด** Connection pooling ไปเก็บเป็น Secret `MIGRATION_DATABASE_URL`
+3. **ห้ามสร้าง `app_tenant` ใน Console** role ที่สร้างจาก Console มี `BYPASSRLS` migration แรกจะสร้าง `app_tenant` เองแบบไม่มีรหัสผ่าน และจะล้มเหลวโดยตั้งใจถ้ามี role นี้อยู่แล้วและมี `BYPASSRLS` หรือเป็น superuser
+4. หลัง migration แรกผ่าน ตั้งรหัสผ่านของ `app_tenant` ด้วย `ALTER ROLE app_tenant PASSWORD '...'` ใน SQL Editor แล้วนำ connection string แบบ **เปิด** Connection pooling ไปตั้งเป็น `DATABASE_URL` ในโปรเจกต์ API บน Vercel
+
+ยังไม่ได้ยืนยัน: Migration role ที่สร้างจาก Console สร้าง role ใหม่ (`CREATE ROLE`) และตั้งรหัสผ่านให้ `app_tenant` ได้หรือไม่ ถ้าไม่ได้ ต้องเลือก role อื่นของ Neon ที่ทำได้
+
+### กติกาของ migration
+
+- **ต้องเข้ากันได้กับโค้ดเวอร์ชันก่อนหน้า** เพราะมีสองช่วงที่โค้ดเก่ารันบน schema ใหม่: ระหว่างที่ migrate เสร็จแล้วแต่ API ยังไม่ deploy และหลัง Rollback ซึ่งย้อนเฉพาะโค้ด ดังนั้นทำเป็นสองรอบ: PR แรกเพิ่ม (ตาราง คอลัมน์ที่เป็น nullable หรือมีค่าเริ่มต้น) แล้วโค้ดค่อยเปลี่ยนไปใช้ ส่วน PR ถัดไปจึงลบของเก่าที่ไม่มีโค้ดไหนใช้แล้ว ห้ามเปลี่ยนชื่อหรือลบสิ่งที่โค้ดเวอร์ชันก่อนหน้ายังใช้อยู่ใน PR เดียวกับที่เปลี่ยนโค้ด
+- **ไม่มี down migration** ถ้าพลาดให้เขียน migration ใหม่เพื่อแก้ไปข้างหน้า ห้ามแก้ไฟล์ migration ที่เคยรันแล้ว
+- **รันซ้ำได้โดยไม่พัง** Drizzle จดสิ่งที่รันแล้วไว้ในตาราง `drizzle.__drizzle_migrations` รอบที่ไม่มีอะไรใหม่จบด้วย exit code 0 และ migration ที่ล้มเหลวจะถูก rollback ทั้งหมดในรอบนั้น จึงไม่ทิ้ง schema ครึ่งเดียว เพราะ Drizzle รันทุกไฟล์ที่ค้างอยู่ใน transaction เดียว ห้ามใช้คำสั่งที่รันใน transaction ไม่ได้ เช่น `CREATE INDEX CONCURRENTLY`
+- **ใช้ connection แบบตรงเท่านั้น** pooler ของ Neon ใช้โหมด transaction ซึ่งไม่เหมาะกับเครื่องมือ migrate
+
+ลองรันสคริปต์กับ Postgres ในเครื่องได้ (ต้องเปิด `pnpm db:up` ก่อน): `MIGRATION_DATABASE_URL=postgres://postgres@127.0.0.1:5432/repairflow pnpm --filter api db:migrate:production` เทสต์ของสคริปต์อยู่ที่ [`migrate-production.integration-spec.ts`](apps/api/test/migrate-production.integration-spec.ts) และรันใน CI ทุก PR
 
 ## Rollback ด้วยมือ
 

@@ -1,7 +1,8 @@
 name: Deploy
 
 # Merging to main is what starts production. Steps run in order in one job, so a
-# failed step stops every step after it. Setup and rollback are in the README.
+# failed step stops every step after it: migrate, deploy API, deploy Web, smoke test.
+# Setup and rollback are in the README.
 on:
   push:
     branches: [main]
@@ -34,6 +35,7 @@ jobs:
       - name: Check that the production configuration is set
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
           VERCEL_API_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
           VERCEL_WEB_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
@@ -41,7 +43,7 @@ jobs:
           WEB_PRODUCTION_ORIGIN: ${{ vars.WEB_PRODUCTION_ORIGIN }}
         run: |
           missing=0
-          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_API_PROJECT_ID \
+          for name in VERCEL_TOKEN MIGRATION_DATABASE_URL VERCEL_ORG_ID VERCEL_API_PROJECT_ID \
             VERCEL_WEB_PROJECT_ID API_PRODUCTION_ORIGIN WEB_PRODUCTION_ORIGIN; do
             if [ -z "${!name}" ]; then
               echo "::error::$name is not set in the GitHub Environment production"
@@ -64,7 +66,21 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/vercel-cli" --ignore-scripts --no-audit --no-fund "vercel@$VERCEL_CLI_VERSION"
           echo "$RUNNER_TEMP/vercel-cli/node_modules/.bin" >> "$GITHUB_PATH"
 
-      # Ticket 06 adds the migrate step here: it must finish before the API deploys.
+      # The database moves first, so new code never runs on the old schema. If this
+      # step fails, nothing below runs and production keeps the previous version.
+      # Dependencies are installed for the API only, and the secret is given to the
+      # migrate step alone, so no install script ever runs with it in its environment.
+      - name: Install API dependencies from the lockfile
+        run: pnpm install --frozen-lockfile --filter "api..."
+
+      - name: Migrate the database
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: pnpm --filter api db:migrate:production
+
+      # Puts the checkout back to what git tracks, so the deploys upload only source.
+      - name: Remove installed dependencies
+        run: git clean -ffdx
 
       # Both deploys run from the repo root, where the project's Root Directory
       # setting resolves. Vercel builds on its side from this checkout.
@@ -90,7 +106,7 @@ jobs:
           --build-env API_ORIGIN="$API_ORIGIN"
           --meta gitSha="$GITHUB_SHA"
 
-      # Installed only now, so the deploys above upload nothing but the checkout.
+      # Installed only now, after the deploys, which upload nothing but the checkout.
       - name: Install dependencies from the lockfile
         run: pnpm install --frozen-lockfile --filter "web..."
 
