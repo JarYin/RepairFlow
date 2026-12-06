@@ -33,7 +33,10 @@ export class SpikeSecretGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
     const provided = request.header(SPIKE_SECRET_HEADER);
-    if (provided === undefined || !timingSafeEqual(digest(provided), this.expected)) {
+    if (
+      provided === undefined ||
+      !timingSafeEqual(digest(provided), this.expected)
+    ) {
       throw new UnauthorizedException();
     }
     return true;

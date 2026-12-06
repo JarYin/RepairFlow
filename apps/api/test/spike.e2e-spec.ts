@@ -7,7 +7,9 @@ import { App } from 'supertest/types.js';
 // each test sets its environment first and then loads a fresh copy of the module.
 async function createApp(env: Record<string, string>) {
   vi.resetModules();
-  vi.unstubAllEnvs();
+  // Blank both first, so a value exported in the shell that runs the tests cannot leak in.
+  vi.stubEnv('SPIKE_ENABLED', '');
+  vi.stubEnv('SPIKE_SECRET', '');
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
 
   const { AppModule } = await import('../src/app.module.js');
