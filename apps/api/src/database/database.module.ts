@@ -33,6 +33,8 @@ function createPool(): Pool {
 
 @Module({
   providers: [{ provide: PG_POOL, useFactory: createPool }, DatabaseService],
-  exports: [DatabaseService],
+  // The pool is exported only for the spike experiment, which needs a transaction that
+  // sets no Shop. Real modules go through DatabaseService.
+  exports: [DatabaseService, PG_POOL],
 })
 export class DatabaseModule {}

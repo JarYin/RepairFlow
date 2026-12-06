@@ -10,6 +10,10 @@ async function createApp(env: Record<string, string>) {
   // Blank both first, so a value exported in the shell that runs the tests cannot leak in.
   vi.stubEnv('SPIKE_ENABLED', '');
   vi.stubEnv('SPIKE_SECRET', '');
+  // The spike module imports the database module, which needs a URL to build its pool.
+  // This one points at a closed port: a Pool opens no connection until it is used, and
+  // nothing in this file uses it, so these tests stay off any real database.
+  vi.stubEnv('DATABASE_URL', 'postgres://nobody@127.0.0.1:1/none');
   for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
 
   const { AppModule } = await import('../src/app.module.js');
@@ -40,6 +44,25 @@ describe('spike module', () => {
 
       await request(app.getHttpServer())
         .get('/api/spike/ping')
+        .set('x-spike-secret', SECRET)
+        .expect(404);
+    });
+
+    it.each([
+      [
+        'post',
+        '/api/spike/set-local/seed?shop=2f9c6a1e-6b0e-4d0a-9d55-0d0f4b7c1a11',
+      ],
+      [
+        'get',
+        '/api/spike/set-local/read?shop=2f9c6a1e-6b0e-4d0a-9d55-0d0f4b7c1a11',
+      ],
+      ['get', '/api/spike/set-local/unscoped'],
+    ] as const)('has no %s %s either', async (method, path) => {
+      app = await createApp({ SPIKE_SECRET: SECRET });
+
+      await request(app.getHttpServer())
+        [method](path)
         .set('x-spike-secret', SECRET)
         .expect(404);
     });
