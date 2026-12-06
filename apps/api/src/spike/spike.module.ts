@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module.js';
+import { SpikeBlobController } from './spike-blob.controller.js';
+import { SpikeBlobStore } from './spike-blob-store.js';
 import { SpikeController } from './spike.controller.js';
 import { SpikeSetLocalController } from './spike-set-local.controller.js';
 import { SpikeSetLocalService } from './spike-set-local.service.js';
 import { SpikeSecretGuard } from './spike-secret.guard.js';
+import { VercelSpikeBlobStore } from './vercel-spike-blob-store.js';
 
 /**
  * Experiments that need the real production path: cookie through the Web proxy, cold
@@ -14,7 +17,11 @@ import { SpikeSecretGuard } from './spike-secret.guard.js';
  */
 @Module({
   imports: [DatabaseModule],
-  controllers: [SpikeController, SpikeSetLocalController],
-  providers: [SpikeSecretGuard, SpikeSetLocalService],
+  controllers: [SpikeController, SpikeSetLocalController, SpikeBlobController],
+  providers: [
+    SpikeSecretGuard,
+    SpikeSetLocalService,
+    { provide: SpikeBlobStore, useClass: VercelSpikeBlobStore },
+  ],
 })
 export class SpikeModule {}
