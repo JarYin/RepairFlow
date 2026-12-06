@@ -292,7 +292,7 @@ Serial และ lot, หลายคลัง, RMA เต็มรูปแบ�
 
 - **ในเครื่อง:** Docker Compose สำหรับ Postgres
 - **CI ของ PR:** lint, unit, integration กับ Postgres ใน container, E2E ด้วย Playwright, dependency-cruiser และ build image ของ API โดยไม่ใช้ secret และไม่ปลุก Neon
-- **Deploy:** merge เข้า `main` แล้วขึ้น production อัตโนมัติบน Vercel สองโปรเจกต์ (web และ api) ไม่ผูกบัตร และไม่ทำ keep-alive
+- **Deploy:** merge เข้า `main` แล้วขึ้น production อัตโนมัติบน Vercel โปรเจกต์เดียวที่มีสอง service (web และ api) ไม่ผูกบัตร และไม่ทำ keep-alive
 
 ```mermaid
 flowchart LR
@@ -340,12 +340,12 @@ flowchart LR
 
 เจ้าของโปรเจกต์เคย deploy NestJS บน Vercel โดยเชื่อมกับ Next.js ผ่าน rewrite ใน `next.config.ts` สำเร็จแล้ว แต่ยังไม่มีการ deploy repo นี้หรือสร้าง role จริงบน provider ใด สิ่งที่ต้องยืนยันในสัปดาห์แรก:
 
-- [ ] NestJS, Next.js และ `packages/contracts` ใน monorepo เดียวบน Vercel สองโปรเจกต์
+- [ ] NestJS, Next.js และ `packages/contracts` ใน monorepo เดียวบน Vercel โปรเจกต์เดียวที่มีสอง service
 - [ ] `SET LOCAL` ผ่าน pooler ของ Neon
 - [ ] Cookie ผ่าน proxy `/api/*`
 - [ ] Cold start ของ NestJS บน Vercel
 - [ ] การอัปโหลดและอ่าน Blob แบบ private ผ่าน API
-- [ ] การ deploy จาก GitHub Actions ไป Vercel สองโปรเจกต์ โดยปิด auto-deploy ของ Vercel
+- [ ] การ deploy จาก GitHub Actions ไป Vercel โปรเจกต์เดียวที่มีสอง service โดยปิด auto-deploy ของ Vercel
 
 ถ้า backend บน Vercel ไม่ผ่าน แผนสำรองคือ Render Free ซึ่งมี cold start ราว 1 นาที
 

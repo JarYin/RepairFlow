@@ -5,11 +5,14 @@ import type { NextConfig } from "next";
 // outside apps/web such as packages/contracts may fall outside what it traces.
 const workspaceRoot = path.join(__dirname, "../..");
 
-function resolveApiOrigin(): string {
+// On Vercel the root vercel.json routes /api/* to the api service, so API_ORIGIN
+// is unset there and Next adds no rewrite. Anywhere else (next dev, Playwright,
+// stack:up) Next proxies /api/* itself: to API_ORIGIN, or to localhost:4000 in dev.
+function resolveApiOrigin(): string | undefined {
   const configured = process.env.API_ORIGIN;
   if (configured) return new URL(configured).origin;
   if (process.env.NODE_ENV === "development") return "http://localhost:4000";
-  throw new Error("API_ORIGIN must be set to build the Web");
+  return undefined;
 }
 
 const nextConfig: NextConfig = {
@@ -27,10 +30,12 @@ const nextConfig: NextConfig = {
   },
   // Next reads this while building, so the target is fixed in the build output.
   async rewrites() {
+    const apiOrigin = resolveApiOrigin();
+    if (!apiOrigin) return [];
     return [
       {
         source: "/api/:path*",
-        destination: `${resolveApiOrigin()}/api/:path*`,
+        destination: `${apiOrigin}/api/:path*`,
       },
     ];
   },
