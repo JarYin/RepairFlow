@@ -2,6 +2,10 @@
 
 ระบบจัดการงานซ่อมสำหรับร้านซ่อม เป็น monorepo ที่มี API (NestJS) ใน `apps/api`, Web (Next.js) ใน `apps/web` และ contract ร่วมใน `packages/contracts` รายละเอียดอยู่ใน [docs/architecture.md](docs/architecture.md)
 
+## รันในเครื่อง
+
+`pnpm stack:up` เปิด API (พอร์ต 4000) กับ Web (พอร์ต 3000) ในพื้นหลังและคืนค่าเมื่อ `http://localhost:3000/api/health` ตอบต่อเนื่อง โดยจะปิด process ที่ถือพอร์ตสองพอร์ตนี้อยู่ก่อน ส่วน `pnpm stack:down` ปิดทั้งคู่ log อยู่ที่ `.stack/` API รันโดยไม่มี `--watch` จึงต้องสั่ง `stack:up` ใหม่หลังแก้โค้ด และทดสอบบน Windows เท่านั้น ตัวแปรที่ตั้งตอนรัน `stack:up` ส่งต่อถึงทั้งสองแอป เช่น `SPIKE_ENABLED=true SPIKE_SECRET=x pnpm stack:up` ถ้าต้องใช้ฐานข้อมูลให้รัน `pnpm db:up` และ `pnpm db:migrate` ก่อน
+
 ## Deploy
 
 เมื่อ merge เข้า `main` workflow [`deploy.yml`](.github/workflows/deploy.yml) จะ migrate ฐานข้อมูล Neon, deploy API, deploy Web แล้วรัน smoke test บนโดเมน production ตามลำดับ ถ้าขั้นใดล้มเหลวจะไม่ทำขั้นถัดไป และ GitHub จะแจ้งเตือนว่า workflow ล้มเหลว
