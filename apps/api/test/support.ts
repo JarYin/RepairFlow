@@ -1,0 +1,136 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { Client } from 'pg';
+import request, { type Response } from 'supertest';
+import type { App } from 'supertest/types.js';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/configure-app.js';
+
+export const ORIGIN = 'http://web.test';
+export const PASSWORD = 'correct horse battery';
+
+/** For arranging what the API has no route for. A superuser, so it skips RLS. */
+export async function adminClient(): Promise<Client> {
+  const admin = new Client({
+    connectionString: 'postgres://postgres@127.0.0.1:5432/repairflow',
+  });
+  await admin.connect();
+  return admin;
+}
+
+export async function createApp(): Promise<INestApplication<App>> {
+  const moduleFixture = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  const app: INestApplication<App> = moduleFixture.createNestApplication();
+  configureApp(app);
+  await app.init();
+  return app;
+}
+
+/**
+ * Keeps cookies and sends them back, as a browser on the Web's origin would. Written
+ * here because supertest's jar will not send Secure cookies over the test's http.
+ */
+export class Browser {
+  readonly cookies = new Map<string, string>();
+
+  constructor(private readonly app: INestApplication<App>) {}
+
+  async send(
+    method: 'get' | 'post' | 'put' | 'patch',
+    path: string,
+    body?: object | Buffer,
+    headers: Record<string, string> = {},
+  ): Promise<Response> {
+    const call = request(this.app.getHttpServer())[method](path);
+    const defaults: Record<string, string> = {
+      origin: ORIGIN,
+      cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '),
+      'x-csrf-token': this.cookies.get('rf_csrf') ?? '',
+    };
+    call.set({ ...defaults, ...headers });
+    if (Buffer.isBuffer(body)) {
+      // superagent would turn a Buffer into JSON for an unknown type.
+      call.serialize((value) => value as never);
+      call.send(body as never);
+    } else if (body) {
+      call.send(body);
+    }
+    const response = await call;
+    const set = response.headers['set-cookie'] as unknown as
+      string[] | undefined;
+    for (const cookie of set ?? []) {
+      const [pair] = cookie.split(';');
+      const at = pair.indexOf('=');
+      const value = pair.slice(at + 1);
+      if (value) this.cookies.set(pair.slice(0, at), value);
+      else this.cookies.delete(pair.slice(0, at));
+    }
+    return response;
+  }
+
+  get = (path: string): Promise<Response> => this.send('get', path);
+  post = (path: string, body?: object): Promise<Response> =>
+    this.send('post', path, body);
+  put = (path: string, body: object): Promise<Response> =>
+    this.send('put', path, body);
+  patch = (path: string, body: object): Promise<Response> =>
+    this.send('patch', path, body);
+}
+
+export const newSlug = () => `shop-${randomUUID().slice(0, 12)}`;
+
+export interface TestShop {
+  slug: string;
+  id: string;
+  owner: Browser;
+  ownerId: string;
+  recoveryCodes: string[];
+}
+
+export async function signUpShop(
+  app: INestApplication<App>,
+): Promise<TestShop> {
+  const slug = newSlug();
+  const owner = new Browser(app);
+  const response = await owner.post('/api/auth/signup', {
+    shopName: `ร้าน ${slug}`,
+    shopSlug: slug,
+    ownerName: 'Owner',
+    loginId: 'owner',
+    password: PASSWORD,
+  });
+  expect(response.status).toBe(201);
+  return {
+    slug,
+    id: response.body.shop.id,
+    owner,
+    ownerId: response.body.user.id,
+    recoveryCodes: response.body.recoveryCodes,
+  };
+}
+
+/** Invites a staff User and accepts the link, giving back their signed-in browser. */
+export async function addStaff(
+  app: INestApplication<App>,
+  shop: TestShop,
+  role: 'RECEPTIONIST' | 'TECHNICIAN',
+): Promise<{ browser: Browser; id: string; loginId: string }> {
+  const loginId = `${role.toLowerCase()}-${randomUUID().slice(0, 6)}`;
+  const invited = await shop.owner.post('/api/users', {
+    displayName: loginId,
+    loginId,
+    role,
+  });
+  expect(invited.status).toBe(201);
+  const browser = new Browser(app);
+  const accepted = await browser.post('/api/auth/access-link', {
+    shopSlug: shop.slug,
+    token: invited.body.link.token,
+    password: PASSWORD,
+  });
+  expect(accepted.status).toBe(200);
+  return { browser, id: invited.body.user.id, loginId };
+}

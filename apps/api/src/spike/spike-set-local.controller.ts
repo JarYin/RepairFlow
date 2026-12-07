@@ -11,8 +11,10 @@ import {
   type ShopRowsSeen,
   type UnscopedView,
 } from './spike-set-local.service.js';
+import { Public } from '../actor.js';
 import { SpikeSecretGuard } from './spike-secret.guard.js';
 
+@Public({ allowAnyOrigin: true })
 @Controller('spike/set-local')
 @UseGuards(SpikeSecretGuard)
 export class SpikeSetLocalController {

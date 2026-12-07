@@ -1,22 +1,111 @@
-import { createDocument } from 'zod-openapi';
+import { createDocument, type ZodOpenApiPathsObject } from 'zod-openapi';
+import { z } from 'zod';
+import {
+  loginRequestSchema,
+  meSchema,
+  recoverRequestSchema,
+  recoveryCodesSchema,
+  regenerateRecoveryCodesRequestSchema,
+  signupRequestSchema,
+  signupResponseSchema,
+  useAccessLinkRequestSchema,
+} from './auth.js';
+import { apiErrorSchema } from './common.js';
+import { customerWithDevicesSchema } from './customers.js';
 import { healthResponseSchema } from './health.js';
+import {
+  accessLinkSchema,
+  invitedUserSchema,
+  inviteUserRequestSchema,
+  technicianSchema,
+  updateUserRequestSchema,
+  userSchema,
+} from './users.js';
+import {
+  assignTechnicianRequestSchema,
+  changeStatusRequestSchema,
+  createWorkOrderRequestSchema,
+  repairNotesRequestSchema,
+  workOrderDetailSchema,
+  workOrderListQuerySchema,
+  workOrderPageSchema,
+} from './work-orders.js';
+
+const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
+
+interface Operation {
+  summary: string;
+  status?: number;
+  body?: z.ZodType;
+  response?: z.ZodType;
+  query?: z.ZodObject;
+}
+
+function operation(path: string, { summary, status = 200, body, response, query }: Operation) {
+  const params = [...path.matchAll(/\{(\w+)\}/g)].map((match) => match[1]);
+  return {
+    summary,
+    ...(body && { requestBody: json(body) }),
+    ...((params.length > 0 || query) && {
+      requestParams: {
+        ...(params.length > 0 && {
+          path: z.object(Object.fromEntries(params.map((name) => [name, z.uuid()]))),
+        }),
+        ...(query && { query }),
+      },
+    }),
+    responses: {
+      [status]: { description: summary, ...(response && json(response)) },
+      ...(status !== 200 || body ? { '4XX': { description: 'Refused', ...json(apiErrorSchema) } } : {}),
+    },
+  };
+}
+
+type Method = 'get' | 'post' | 'put' | 'patch';
+
+const ROUTES: [Method, string, Operation][] = [
+  ['post', '/api/auth/signup', { summary: 'Sign up a Shop with its Owner', status: 201, body: signupRequestSchema, response: signupResponseSchema }],
+  ['post', '/api/auth/login', { summary: 'Log in to a Shop', body: loginRequestSchema, response: meSchema }],
+  ['post', '/api/auth/refresh', { summary: 'Rotate the refresh token', status: 204 }],
+  ['post', '/api/auth/logout', { summary: 'End the session', status: 204 }],
+  ['get', '/api/auth/me', { summary: 'The signed-in User and Shop', response: meSchema }],
+  ['post', '/api/auth/access-link', { summary: 'Set a password with an invite or reset link', body: useAccessLinkRequestSchema, response: meSchema }],
+  ['post', '/api/auth/recover', { summary: 'Recover an Owner with a recovery code', body: recoverRequestSchema, response: meSchema }],
+  ['post', '/api/auth/recovery-codes', { summary: 'Replace the recovery codes', body: regenerateRecoveryCodesRequestSchema, response: recoveryCodesSchema }],
+  ['get', '/api/users', { summary: 'Staff Users of the Shop', response: z.array(userSchema) }],
+  ['post', '/api/users', { summary: 'Invite a staff User', status: 201, body: inviteUserRequestSchema, response: invitedUserSchema }],
+  ['patch', '/api/users/{id}', { summary: 'Change a staff User', body: updateUserRequestSchema, response: userSchema }],
+  ['post', '/api/users/{id}/access-link', { summary: 'Issue a new invite or reset link', status: 201, response: accessLinkSchema }],
+  ['get', '/api/users/technicians', { summary: 'Technicians who can be assigned', response: z.array(technicianSchema) }],
+  ['get', '/api/customers', { summary: 'Search Customers by name or phone', query: z.object({ q: z.string().optional() }), response: z.array(customerWithDevicesSchema) }],
+  ['get', '/api/work-orders', { summary: 'Search and filter Work Orders', query: workOrderListQuerySchema, response: workOrderPageSchema }],
+  ['post', '/api/work-orders', { summary: 'Open a Work Order', status: 201, body: createWorkOrderRequestSchema, response: workOrderDetailSchema }],
+  ['get', '/api/work-orders/{id}', { summary: 'One Work Order', response: workOrderDetailSchema }],
+  ['post', '/api/work-orders/{id}/status', { summary: 'Change the status', body: changeStatusRequestSchema, response: workOrderDetailSchema }],
+  ['put', '/api/work-orders/{id}/technician', { summary: 'Assign a Technician', body: assignTechnicianRequestSchema, response: workOrderDetailSchema }],
+  ['put', '/api/work-orders/{id}/repair-notes', { summary: 'Record the repair result', body: repairNotesRequestSchema, response: workOrderDetailSchema }],
+  ['post', '/api/work-orders/{id}/images', { summary: 'Add a photo (raw image body)', status: 201, response: workOrderDetailSchema }],
+  ['get', '/api/work-orders/{id}/images/{imageId}', { summary: 'Read a private photo' }],
+];
 
 export function buildOpenApiDocument(): ReturnType<typeof createDocument> {
-  return createDocument({
-    openapi: '3.1.0',
-    info: { title: 'RepairFlow API', version: '0.0.1' },
-    paths: {
-      '/api/health': {
-        get: {
-          summary: 'Report that the API is up, without touching the database',
-          responses: {
-            '200': {
-              description: 'The API is up',
-              content: { 'application/json': { schema: healthResponseSchema } },
-            },
-          },
+  const paths: ZodOpenApiPathsObject = {
+    '/api/health': {
+      get: {
+        summary: 'Report that the API is up, without touching the database',
+        responses: {
+          200: { description: 'The API is up', ...json(healthResponseSchema) },
         },
       },
     },
+  };
+  for (const [method, path, details] of ROUTES) {
+    paths[path] = { ...paths[path], [method]: operation(path, details) };
+  }
+
+  return createDocument({
+    openapi: '3.1.0',
+    info: { title: 'RepairFlow API', version: '0.1.0' },
+    paths,
   });
 }

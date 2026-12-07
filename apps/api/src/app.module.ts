@@ -1,11 +1,22 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from './auth/auth.module.js';
+import { CustomersModule } from './customers/customers.module.js';
 import { HealthModule } from './health/health.module.js';
 import { SpikeModule } from './spike/spike.module.js';
+import { UsersModule } from './users/users.module.js';
+import { WorkOrdersModule } from './work-orders/work-orders.module.js';
 
 // Without the flag the module is not imported, so none of its routes exist.
 const spikeModules = process.env.SPIKE_ENABLED === 'true' ? [SpikeModule] : [];
 
 @Module({
-  imports: [HealthModule, ...spikeModules],
+  imports: [
+    AuthModule,
+    UsersModule,
+    CustomersModule,
+    WorkOrdersModule,
+    HealthModule,
+    ...spikeModules,
+  ],
 })
 export class AppModule {}
