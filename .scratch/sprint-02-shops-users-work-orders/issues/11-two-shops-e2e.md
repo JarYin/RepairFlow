@@ -2,9 +2,11 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] สองร้านใช้พร้อมกันและเปิดงานของอีกร้านไม่ได้
-- [ ] smoke test เปิดหน้าล็อกอิน
+- [x] สองร้านใช้พร้อมกันและเปิดงานของอีกร้านไม่ได้
+- [x] smoke test เปิดหน้าล็อกอิน
 
 ## Comments
+
+ตรวจกับ Postgres ในเครื่อง (unit, integration, Playwright) เมื่อ 2026-12-07 ยังไม่ผ่าน CI และยังไม่อยู่บน production

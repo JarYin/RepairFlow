@@ -87,6 +87,16 @@ describe('module graph rules', { timeout: 60_000 }, () => {
     expect(exitCode).not.toBe(0);
   });
 
+  it("fails when a module queries another module's tables", () => {
+    const { exitCode, output } = depcruiseTree({
+      'src/customers/customers.tables.ts': `export const customers = {};\n`,
+      'src/work-orders/work-orders.service.ts': `import { customers } from '../customers/customers.tables.js';\nexport const used = customers;\n`,
+    });
+
+    expect(output).toContain('no-foreign-tables');
+    expect(exitCode).not.toBe(0);
+  });
+
   // An import the cruiser cannot follow is an edge it cannot see in a cycle.
   it('fails when a relative import cannot be resolved', () => {
     const { exitCode, output } = depcruiseTree({

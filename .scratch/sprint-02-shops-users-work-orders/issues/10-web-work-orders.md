@@ -2,10 +2,12 @@
 
 **Blocked by:** 06, 07, 08, 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] หน้ารายการ เปิดงาน รายละเอียด ตาม wireframe เฉพาะส่วนของ Sprint นี้
-- [ ] หน้าจัดการพนักงานของ Owner
-- [ ] ปุ่มที่ไม่มีสิทธิ์ไม่แสดง
+- [x] หน้ารายการ เปิดงาน รายละเอียด ตาม wireframe เฉพาะส่วนของ Sprint นี้
+- [x] หน้าจัดการพนักงานของ Owner
+- [x] ปุ่มที่ไม่มีสิทธิ์ไม่แสดง
 
 ## Comments
+
+ตรวจกับ Postgres ในเครื่อง (unit, integration, Playwright) เมื่อ 2026-12-07 ยังไม่ผ่าน CI และยังไม่อยู่บน production

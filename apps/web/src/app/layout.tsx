@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { connection } from "next/server";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,10 +18,12 @@ export const metadata: Metadata = {
   description: "ระบบบริหารงานซ่อมสำหรับร้านซ่อมอุปกรณ์อิเล็กทรอนิกส์",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Renders every page per request, so each gets the nonce from src/proxy.ts.
+  await connection();
   return (
     <html
-      lang="en"
+      lang="th"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>

@@ -537,6 +537,15 @@ erDiagram
     users |o--o{ audit_logs : "เป็นผู้ทำ"
 ```
 
+## สิ่งที่ Sprint 2 เพิ่มจากแผนภาพ
+
+คอลัมน์ที่ใช้จริงดูได้จาก [migration](../apps/api/drizzle/0001_shops_users_work_orders.sql):
+
+- `users.credentials_changed_at`: session ที่เก่ากว่าค่านี้ใช้ไม่ได้ ตั้งเมื่อเปลี่ยนรหัสผ่านหรือปิดบัญชี
+- `work_orders.number` และตาราง `work_order_counters`: เลข Work Order เรียงต่อ Shop
+- `work_orders.repair_notes`: ผลการซ่อม
+- `work_order_images.content_type`
+
 ## โมดูลและตาราง
 
 ตามกฎใน [architecture.md](architecture.md#โมดูล) โมดูลห้าม query ตารางของโมดูลอื่น ยกเว้น `reports` คอลัมน์ Sprint บอกว่าควรสร้างตารางเมื่อใดตาม [roadmap.md](roadmap.md)
@@ -609,7 +618,7 @@ ERD นี้เลือกทางที่กระทบน้อยที�
 | Delivered ของงานที่ยกเลิก | GLOSSARY และหัวข้อการเงินห้าม Delivered ทุกกรณีถ้ามี Outstanding Balance แต่ `CANCELLED → DELIVERED` ไม่มีเงื่อนไข งานที่ยกเลิกหลัง Approval จึงอาจคืนเครื่องไม่ได้ | ไม่กระทบ schema ต้องกำหนดกฎใน transition table (Q1) | 4 |
 | Customer Contact Task | GLOSSARY รวม Customer ที่มี User แต่ยังไม่รับทราบ ส่วน `architecture.md` พูดถึงเฉพาะ Customer ที่ไม่มีบัญชี และไม่มีงานตามเวลาที่ตรวจการไม่รับทราบ | ตารางรองรับทั้งสองแบบ (Q6) | 4 |
 | Audit Log ฝั่ง platform | GLOSSARY มีคำเดียว แต่ `architecture.md` แยก Audit Log ของฝั่ง platform และ `app_platform` เข้าตารางของร้านไม่ได้ | แยกเป็น 2 ตาราง | 2 |
-| การกู้บัญชี Owner | ADR-0003 ให้กู้ผ่าน CLI ของ Platform Admin แต่ ADR-0009 ให้ role ของ Platform Admin เข้าถึงเฉพาะตาราง platform จึงแก้ `users` ไม่ได้ | ยังไม่กำหนด ต้องระบุว่า CLI ใช้ role ใด และเขียน Audit Log ฝั่งใด | 2 |
+| การกู้บัญชี Owner | ADR-0003 ให้กู้ผ่าน CLI ของ Platform Admin แต่ ADR-0009 ให้ role ของ Platform Admin เข้าถึงเฉพาะตาราง platform จึงแก้ `users` ไม่ได้ | CLI ใช้ Migration role และเขียน `audit_logs` ของร้านโดยไม่มีผู้ทำ | 2 |
 | "ร้านทดลอง" ที่ถูกลบ | `architecture.md` ใช้คำนี้แต่ GLOSSARY ไม่มี และคำว่า Test shop อยู่ใน _Avoid_ ของ Demo Shop ทั้งยังไม่นิยามคำว่าไม่ใช้งาน | เพิ่ม `shops.last_active_at` และถือว่าหมายถึง Shop ที่อยู่ใน Trial | 6 |
 | สถานะ Subscription | ADR-0007 มี Trial, active และ expired แต่ `architecture.md` ตรวจการหมดอายุจากวันที่ | เก็บเฉพาะ `TRIAL`, `ACTIVE` และคำนวณ Expired Shop จากวันที่ | 5 |
 
@@ -619,7 +628,7 @@ ERD นี้เลือกทางที่กระทบน้อยที�
 |---|---|---|---|
 | การปฏิเสธ Quotation | GLOSSARY นิยาม Approval เป็นการตัดสินใจรับเท่านั้น แต่เอกสารตั้งต้นให้บันทึกประวัติการตัดสินใจรวมการปฏิเสธ | เก็บในคอลัมน์ `rejected_*` ของ `quotations` และควรเพิ่มคำใน GLOSSARY | 4 |
 | ขอบเขตของตาราง platform | ADR-0009 ไม่ได้ระบุว่าตารางใดเป็นตาราง platform แต่ Platform Admin ต้องเห็นรายชื่อร้านและ Subscription | สร้างกลุ่มตารางร่วมตาม[การแยกตาราง](#การแยกตาราง) | 2 |
-| หา Shop ก่อนล็อกอิน | ขั้นตอน request ตั้ง `shop_id` หลังตรวจ JWT แต่ `/s/:shopSlug/login` ต้องแปลง slug เป็น `shop_id` ก่อนมีค่าใดให้ตั้ง ซึ่ง RLS ของ `shops` จะบังไว้ | ยังไม่กำหนด ทางที่แคบที่สุดคือ `SECURITY DEFINER` function ที่คืนเฉพาะ `id` | 2 |
+| หา Shop ก่อนล็อกอิน | ขั้นตอน request ตั้ง `shop_id` หลังตรวจ JWT แต่ `/s/:shopSlug/login` ต้องแปลง slug เป็น `shop_id` ก่อนมีค่าใดให้ตั้ง ซึ่ง RLS ของ `shops` จะบังไว้ | `SECURITY DEFINER` function `shop_id_for_slug` ที่คืนเฉพาะ `id` | 2 |
 | เจ้าของการล็อกอินของ Platform Admin | `auth` ไม่ได้เรียก `platform` และ `platform` ไม่ได้เรียก `auth` ในกราฟโมดูล | วางตารางไว้ใน `platform` แต่ยังต้องกำหนดว่าใครออก token | 5 |
 | เจ้าของ `idempotency_keys` | ใช้กับ Issue, Approval และ Payment ซึ่งอยู่คนละโมดูล แต่ไม่มีโมดูลใดรับผิดชอบ | ตารางเดียว และยังต้องเลือกโมดูลล่าง เช่น `database` | 3 |
 | ผู้ขาย | `architecture.md` อ้างถึงผู้ขายใน `VENDOR_SEND`, `VENDOR_RESOLVE` และ DOA แต่ GLOSSARY ไม่มี และใบสั่งซื้ออยู่นอก MVP | ไม่มีตาราง ใช้ `stock_movements.reason` | 3 |

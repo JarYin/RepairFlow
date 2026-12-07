@@ -44,3 +44,16 @@ Quotation ยังไม่มีจนถึง Sprint 4 ดังนั้น
 ## ข้อกังวลจาก Sprint 1
 
 [ตั๋ว 04, 06–10, 14](../sprint-01-foundation/issues/) ยังไม่มีผลบน production โดยเฉพาะ `SET LOCAL` ผ่าน pooler ของ Neon (ตั๋ว 08) ซึ่ง RLS ทั้งระบบพึ่งอยู่ Sprint นี้พัฒนาและทดสอบกับ Postgres ในเครื่อง และต้องรันการทดลองนั้นก่อนเปิดให้ใช้จริง
+
+## ที่ต่างจาก architecture.md
+
+- **shadcn/ui:** ยังไม่ได้ติดตั้ง หน้าจอใช้ component เล็กๆ ของโปรเจกต์ใน `apps/web/src/components/ui.tsx` กับ Tailwind
+- **`cacheComponents`:** ปิด เพื่อใช้ CSP แบบ nonce
+
+## ที่ควรรู้สำหรับคนตรวจ
+
+- ไฟล์ที่ควรอ่านก่อน: [migration](../../apps/api/drizzle/0001_shops_users_work_orders.sql), [`apps/api/src/auth/`](../../apps/api/src/auth/), [`database.service.ts`](../../apps/api/src/database/database.service.ts), [`secrets.ts`](../../apps/api/src/users/secrets.ts)
+- ตัวจำกัดการสมัครอ่าน IP จาก `x-real-ip` และ `x-forwarded-for` ซึ่ง Vercel เป็นผู้ตั้ง ยังไม่ได้ยืนยันบน production
+- ถ้า commit ล้มเหลวหลังอัปโหลดรูปแล้ว ไฟล์จะค้างใน Blob โดยไม่มีแถวอ้างถึง
+- คนนอกที่รู้ slug กับชื่อผู้ใช้ ทำให้บัญชีนั้นถูกล็อก 15 นาทีได้ด้วยการเดาผิด เป็นผลของการล็อกตามชื่อ
+- `login_attempts` และ `signup_counters` ยังไม่มีงานลบแถวเก่า (Cron อยู่ Sprint 6)
