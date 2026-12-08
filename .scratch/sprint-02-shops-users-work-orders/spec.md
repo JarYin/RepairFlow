@@ -1,6 +1,6 @@
 # Sprint 2: ร้าน ผู้ใช้ และ Work Order
 
-Status: ready-for-agent
+Status: resolved
 
 ช่วงเวลา: 16–29 พ.ย. 2569 ตาม Roadmap
 

@@ -2,7 +2,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] Owner เชิญ Receptionist และ Technician, เปลี่ยนบทบาท และปิดบัญชีได้ โดยมีผลทันที
 - [x] ลิงก์ใช้ครั้งเดียว มีวันหมดอายุ เก็บเฉพาะ hash
@@ -12,3 +12,5 @@
 ## Comments
 
 ตรวจกับ Postgres ในเครื่อง (unit, integration, Playwright) เมื่อ 2026-12-07 ยังไม่ผ่าน CI และยังไม่อยู่บน production **รอเจ้าของโปรเจกต์อ่านทุกบรรทัดตาม Roadmap**
+
+**ปิดเมื่อ 2026-12-08:** เจ้าของโปรเจกต์ยืนยันว่าอ่านโค้ดแล้ว หลังจากนั้นโค้ดผ่าน CI และขึ้น production แล้ว ([ตั๋ว 12](12-close-sprint-2.md))
