@@ -238,16 +238,25 @@ export async function holdOpen<T>(
   };
 }
 
-/** Until some other transaction is waiting for a lock on the stock levels. */
-export const untilStockIsAwaited = (admin: Client) =>
+/** Until some other transaction is waiting for a lock, in a query like this. */
+const untilAwaited = (admin: Client, query: string) =>
   vi.waitFor(
     async () => {
       const { rowCount } = await admin.query(
         `SELECT 1 FROM pg_stat_activity
           WHERE datname = current_database() AND wait_event_type = 'Lock'
-            AND query LIKE '%stock_levels%'`,
+            AND query LIKE $1`,
+        [query],
       );
       expect(rowCount).toBeGreaterThan(0);
     },
     { timeout: 4000 },
   );
+
+/** Until some other transaction is waiting for a lock on the stock levels. */
+export const untilStockIsAwaited = (admin: Client) =>
+  untilAwaited(admin, '%stock_levels%');
+
+/** Until some other transaction is waiting to lock a Work Order. */
+export const untilWorkOrderIsAwaited = (admin: Client) =>
+  untilAwaited(admin, '%from "work_orders"%for no key update');
