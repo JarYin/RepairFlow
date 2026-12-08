@@ -23,6 +23,7 @@ const SHOP_TABLES = [
   'customers',
   'devices',
   'login_attempts',
+  'notifications',
   'part_requests',
   'parts',
   'recovery_codes',
@@ -74,6 +75,11 @@ async function stockRows(shop: TestShop, workOrderId: string) {
        to_bucket, quantity, unit_cost_satang, actor_user_id)
      VALUES ($1, $2, 'RECEIPT', 'EXTERNAL', 'AVAILABLE', 1, 1, $3)`,
     [shop.id, partId, shop.ownerId],
+  );
+  await admin.query(
+    `INSERT INTO notifications (shop_id, recipient_user_id, work_order_id, event_type, body)
+     VALUES ($1, $2, $3, 'e', 'b')`,
+    [shop.id, shop.ownerId, workOrderId],
   );
 }
 
@@ -226,6 +232,10 @@ it.each([
   ['DELETE FROM stock_levels'],
   ['DELETE FROM reservations'],
   ['DELETE FROM part_requests'],
+  ['DELETE FROM notifications'],
+  // Only read_at can change.
+  ["UPDATE notifications SET body = 'x'"],
+  ['UPDATE notifications SET recipient_user_id = id'],
 ])('does not let the app run %s', async (statement) => {
   await expect(inShop(shopA, sql.raw(statement))).rejects.toMatchObject(
     refused(NO_PRIVILEGE),
