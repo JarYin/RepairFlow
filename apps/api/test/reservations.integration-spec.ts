@@ -20,8 +20,10 @@ import {
   type Browser,
   createApp,
   expectStockToBalance,
+  holdOpen,
   signUpShop,
   type TestShop,
+  untilStockIsAwaited,
 } from './support.js';
 
 // No route reserves until Approval (Sprint 4), so these call the inventory service.
@@ -553,40 +555,6 @@ describe('telling who carries the repair on (AC-19)', () => {
   });
 });
 
-/** Does `work` in a transaction that stays open, with its locks, until `commit`. */
-async function holdOpen<T>(work: () => Promise<T>) {
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => (release = resolve));
-  let report!: (result: T) => void;
-  const worked = new Promise<T>((resolve) => (report = resolve));
-  const done = inShop(async () => {
-    report(await work());
-    await released;
-  });
-  const result = await Promise.race([worked, done.then(() => worked)]);
-  return {
-    result,
-    commit: () => {
-      release();
-      return done;
-    },
-  };
-}
-
-/** Until some other transaction is waiting for a lock on the stock levels. */
-const untilStockIsAwaited = () =>
-  vi.waitFor(
-    async () => {
-      const { rowCount } = await admin.query(
-        `SELECT 1 FROM pg_stat_activity
-          WHERE datname = current_database() AND wait_event_type = 'Lock'
-            AND query LIKE '%stock_levels%'`,
-      );
-      expect(rowCount).toBeGreaterThan(0);
-    },
-    { timeout: 4000 },
-  );
-
 describe('requests at the same time', () => {
   const reserveOne = (workOrderId: string, partId: string) =>
     app
@@ -599,9 +567,11 @@ describe('requests at the same time', () => {
     const first = await createWorkOrder();
     const second = await createWorkOrder();
 
-    const holding = await holdOpen(() => reserveOne(first.id, part.id));
+    const holding = await holdOpen(app, shop.id, () =>
+      reserveOne(first.id, part.id),
+    );
     const waiting = reserve(second.id, [{ partId: part.id, quantity: 1 }]);
-    await untilStockIsAwaited();
+    await untilStockIsAwaited(admin);
     await holding.commit();
 
     expect(holding.result).toEqual({ short: false });
@@ -641,9 +611,11 @@ describe('requests at the same time', () => {
     const part = await createPart();
     const order = await createWorkOrder();
 
-    const holding = await holdOpen(() => reserveOne(order.id, part.id));
+    const holding = await holdOpen(app, shop.id, () =>
+      reserveOne(order.id, part.id),
+    );
     const arriving = received(part.id, 1);
-    await untilStockIsAwaited();
+    await untilStockIsAwaited(admin);
     await holding.commit();
     await arriving;
 
@@ -682,7 +654,7 @@ describe('requests at the same time', () => {
     const order = await createWorkOrder();
     await reserve(order.id, [{ partId: part.id, quantity: 1 }]);
 
-    const holding = await holdOpen(() =>
+    const holding = await holdOpen(app, shop.id, () =>
       app.get(WorkOrdersService).find(order.id, { lock: true }),
     );
     await received(part.id, 1);
