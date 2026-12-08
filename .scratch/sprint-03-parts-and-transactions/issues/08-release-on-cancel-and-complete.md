@@ -19,7 +19,7 @@
 
 ที่ยังไม่ได้ทำ:
 
-- เทสต์ "ยกเลิกพร้อมกับ Issue" เขียนไม่ได้เพราะยังไม่มี Issue [ตั๋ว 07](07-issue.md) ต้องเพิ่ม ใช้ `holdOpen` ใน [`concurrency.ts`](../../../apps/api/test/concurrency.ts) ได้ และ Issue ต้องล็อก Work Order แล้วตรวจสถานะใหม่ก่อนล็อกสต็อก
+- เทสต์ "ยกเลิกพร้อมกับ Issue" เขียนไม่ได้เพราะยังไม่มี Issue [ตั๋ว 07](07-issue.md) ต้องเพิ่ม ใช้ `holdOpen` ใน [`support.ts`](../../../apps/api/test/support.ts) ได้ และ Issue ต้องล็อก Work Order แล้วตรวจสถานะใหม่ก่อนล็อกสต็อก
 - ข้อความ "ซ่อมต่อไม่ได้เพราะรออะไหล่" บนหน้า Work Order ผ่านแค่ build และ lint ยังไม่ได้เปิดดูในเบราว์เซอร์ และบน production ยังไม่มีทางเกิดกรณีนี้จนกว่าจะมี Approval
 
 สำหรับตั๋วถัดไป:
@@ -33,4 +33,3 @@
 - คำขอซ่อมต่อที่ถูกปฏิเสธตอบ 409 รหัส `PARTS_QUEUED`
 - `RELEASE` หนึ่งรายการต่อหนึ่ง Reservation ดังนั้นงานที่รออยู่อาจได้ Notification มากกว่าหนึ่งรายการจากการยกเลิกครั้งเดียว
 - Part Request ที่ถูกยกเลิกคง `allocated_quantity` เดิมไว้ และไม่มี Audit Log แยก ใช้ของการเปลี่ยนสถานะงาน
-- ย้าย `holdOpen` และ `untilStockIsAwaited` จาก `reservations.integration-spec.ts` ไป `concurrency.ts` เพื่อใช้ร่วมกัน

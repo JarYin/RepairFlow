@@ -9,14 +9,15 @@ import { InventoryService } from '../src/inventory/inventory.service.js';
 import { StockLedgerService } from '../src/inventory/stock-ledger.service.js';
 import { NotificationsService } from '../src/notifications/notifications.service.js';
 import { WorkOrdersService } from '../src/work-orders/work-orders.service.js';
-import { holdOpen, untilStockIsAwaited } from './concurrency.js';
 import {
   addStaff,
   adminClient,
   createApp,
   expectStockToBalance,
+  holdOpen,
   signUpShop,
   type TestShop,
+  untilStockIsAwaited,
 } from './support.js';
 
 let app: INestApplication<App>;
