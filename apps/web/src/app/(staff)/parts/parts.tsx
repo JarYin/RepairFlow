@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMe } from "../staff-shell";
+import { PartQueue } from "./part-queue";
 import { PartStock } from "./part-stock";
 import { StockMovements } from "./stock-movements";
 
 const TABS = [
   { tab: null, href: "/parts", label: "Stock" },
+  { tab: "queue", href: "/parts?tab=queue", label: "Part Request queue" },
   { tab: "movements", href: "/parts?tab=movements", label: "Stock Movements" },
 ];
 
@@ -15,7 +17,7 @@ export function Parts() {
   // The API refuses what a role may not do. This only hides what would be refused.
   const isOwner = useMe().user.role === "OWNER";
   const tab = useSearchParams().get("tab");
-  const current = isOwner && tab === "movements" ? tab : null;
+  const current = isOwner && TABS.some((one) => one.tab === tab) ? tab : null;
 
   return (
     <>
@@ -34,7 +36,9 @@ export function Parts() {
           ))}
         </nav>
       )}
-      {current === "movements" ? <StockMovements /> : <PartStock />}
+      {current === "queue" && <PartQueue />}
+      {current === "movements" && <StockMovements />}
+      {current === null && <PartStock />}
     </>
   );
 }

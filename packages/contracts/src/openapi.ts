@@ -15,8 +15,10 @@ import { customerWithDevicesSchema } from './customers.js';
 import { healthResponseSchema } from './health.js';
 import {
   createPartRequestSchema,
+  moveInQueueRequestSchema,
   partListQuerySchema,
   partSchema,
+  queuedPartRequestSchema,
   receiveStockRequestSchema,
   stockMovementListQuerySchema,
   stockMovementPageSchema,
@@ -101,6 +103,8 @@ const ROUTES: [Method, string, Operation][] = [
   ['patch', '/api/parts/{id}', { summary: 'Change a Part', body: updatePartRequestSchema, response: partSchema }],
   ['post', '/api/parts/{id}/receipts', { summary: 'Receive stock of a Part', status: 201, body: receiveStockRequestSchema, response: partSchema, idempotent: true }],
   ['get', '/api/stock-movements', { summary: 'Stock Movements, newest first', query: stockMovementListQuerySchema, response: stockMovementPageSchema }],
+  ['get', '/api/part-requests', { summary: 'Part Requests waiting for stock, by Part and queue order', response: z.array(queuedPartRequestSchema) }],
+  ['post', '/api/part-requests/{id}/move', { summary: "Move a Part Request one place in its Part's queue", status: 204, body: moveInQueueRequestSchema }],
   ['get', '/api/notifications', { summary: "The caller's Notifications, newest first", query: notificationListQuerySchema, response: notificationPageSchema }],
   ['get', '/api/notifications/unread-count', { summary: "How many of the caller's Notifications are unread", response: unreadNotificationsSchema }],
   ['post', '/api/notifications/{id}/read', { summary: 'Mark a Notification as read', status: 204 }],
