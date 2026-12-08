@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type {
   CreatePartRequest,
   IssuePartsRequest,
+  MarkPartsDefectiveRequest,
   Part,
   ReceiveStockRequest,
+  ReturnPartsRequest,
   StockActionRequest,
   StockMovementListQuery,
   StockMovementPage,
@@ -412,6 +414,138 @@ export class InventoryService {
         actorUserId,
       });
     }
+  }
+
+  /**
+   * RETURN_UNUSED, in the caller's transaction. The pieces go back to Available,
+   * and so to the Part's queue. 404 and 409 INSUFFICIENT_ISSUED as `takeBack` says.
+   *
+   * For other modules, as `reserve` is: the caller checks permission and holds the
+   * Work Order's lock.
+   */
+  async returnFromWorkOrder(
+    actorUserId: string,
+    workOrderId: string,
+    { reservationId, quantity }: ReturnPartsRequest,
+  ): Promise<void> {
+    const partId = await this.takeBack(workOrderId, reservationId, quantity);
+    await this.ledger.move({
+      type: 'RETURN_UNUSED',
+      partId,
+      from: 'WORK_ORDER',
+      to: 'AVAILABLE',
+      quantity,
+      workOrderId,
+      reservationId,
+      actorUserId,
+    });
+  }
+
+  /**
+   * MARK_DEFECTIVE of issued pieces, in the caller's transaction, at the cost of the
+   * latest ISSUE of their Reservation. With `needsReplacement`, as many are reserved
+   * again for the Work Order, or queued, pointing back at this movement (AC-24).
+   * 404 and 409 INSUFFICIENT_ISSUED as `takeBack` says.
+   *
+   * For other modules, as `reserve` is: the caller checks permission, holds the Work
+   * Order's lock, and asks for no replacement for one that is cancelled.
+   */
+  async markDefectiveInWork(
+    actorUserId: string,
+    workOrderId: string,
+    {
+      reservationId,
+      quantity,
+      reason,
+      note,
+      needsReplacement,
+    }: MarkPartsDefectiveRequest,
+  ): Promise<void> {
+    const partId = await this.takeBack(workOrderId, reservationId, quantity);
+    const [issued] = await this.database.tx
+      .select({ unitCostSatang: stockMovements.unitCostSatang })
+      .from(stockMovements)
+      .where(
+        and(
+          eq(stockMovements.partId, partId),
+          eq(stockMovements.reservationId, reservationId),
+          eq(stockMovements.type, 'ISSUE'),
+        ),
+      )
+      .orderBy(desc(stockMovements.createdAt))
+      .limit(1);
+    const movementId = await this.ledger.move({
+      type: 'MARK_DEFECTIVE',
+      partId,
+      from: 'WORK_ORDER',
+      to: 'QUARANTINE',
+      quantity,
+      // takeBack found pieces issued, so there is an ISSUE, and an ISSUE has a cost.
+      unitCostSatang: issued.unitCostSatang!,
+      defectReason: reason,
+      reason: note,
+      workOrderId,
+      reservationId,
+      actorUserId,
+    });
+    if (needsReplacement) {
+      await this.reserve(actorUserId, workOrderId, [
+        { partId, quantity, replacesMovementId: movementId },
+      ]);
+    }
+  }
+
+  /**
+   * Counts pieces as out of the Work Order again, on the Reservation that issued
+   * them, and gives back their Part, whose level is then locked. 404 for a
+   * Reservation the Work Order does not have, 409 INSUFFICIENT_ISSUED for more than
+   * it still has out.
+   */
+  private async takeBack(
+    workOrderId: string,
+    reservationId: string,
+    quantity: number,
+  ): Promise<string> {
+    const ofThisOrder = and(
+      eq(reservations.id, reservationId),
+      eq(reservations.workOrderId, workOrderId),
+    );
+    // A Reservation never changes its Part, so this needs no lock, and the level
+    // can be locked before the Reservation is.
+    const [held] = await this.database.tx
+      .select({ partId: reservations.partId })
+      .from(reservations)
+      .where(ofThisOrder);
+    if (!held) {
+      throw apiError(404, 'NOT_FOUND', 'ไม่พบ Reservation ของ Work Order นี้');
+    }
+    await this.ledger.lockLevels([held.partId]);
+
+    // The condition is part of the UPDATE, so Postgres decides between two
+    // requests for the same piece (ADR-0005).
+    const taken = await this.database.tx
+      .update(reservations)
+      .set({
+        returnedQuantity: sql`${reservations.returnedQuantity} + ${quantity}`,
+      })
+      .where(
+        and(
+          ofThisOrder,
+          gte(
+            sql`${reservations.issuedQuantity} - ${reservations.returnedQuantity}`,
+            quantity,
+          ),
+        ),
+      )
+      .returning({ id: reservations.id });
+    if (taken.length === 0) {
+      throw apiError(
+        409,
+        'INSUFFICIENT_ISSUED',
+        'จำนวนเกินที่เบิกไปและยังไม่คืน',
+      );
+    }
+    return held.partId;
   }
 
   /**

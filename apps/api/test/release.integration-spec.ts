@@ -6,8 +6,8 @@ import type { App } from 'supertest/types.js';
 import type { Actor } from '../src/actor.js';
 import { DatabaseService } from '../src/database/database.service.js';
 import { InventoryService } from '../src/inventory/inventory.service.js';
-import { StockLedgerService } from '../src/inventory/stock-ledger.service.js';
 import { NotificationsService } from '../src/notifications/notifications.service.js';
+import { WorkOrderPartsService } from '../src/work-orders/work-order-parts.service.js';
 import { WorkOrdersService } from '../src/work-orders/work-orders.service.js';
 import {
   addStaff,
@@ -18,6 +18,7 @@ import {
   signUpShop,
   type TestShop,
   untilStockIsAwaited,
+  untilWorkOrderIsAwaited,
 } from './support.js';
 
 let app: INestApplication<App>;
@@ -46,6 +47,14 @@ afterEach(async () => {
 
 const inShop = <T>(work: () => Promise<T>) =>
   app.get(DatabaseService).runInShopTransaction(shop.id, work);
+
+/** For calling a service as the Owner, where a test must hold its transaction. */
+const owner = (): Actor => ({
+  userId: shop.ownerId,
+  sessionId: randomUUID(),
+  role: 'OWNER',
+  shopTimezone: 'Asia/Bangkok',
+});
 
 async function createPart() {
   const response = await shop.owner.post('/api/parts', {
@@ -94,27 +103,20 @@ const reserve = (workOrderId: string, partId: string, quantity: number) =>
       .reserve(shop.ownerId, workOrderId, [{ partId, quantity }]),
   );
 
-/** There is no Issue until ticket 07, so this does what it will do to the stock. */
-async function issue(workOrderId: string, partId: string, quantity: number) {
-  const {
-    rows: [{ id }],
-  } = await admin.query(
-    `UPDATE reservations SET issued_quantity = $3
-      WHERE work_order_id = $1 AND part_id = $2 RETURNING id`,
-    [workOrderId, partId, quantity],
+async function reservationOf(workOrderId: string, partId: string) {
+  const { rows } = await admin.query(
+    'SELECT id FROM reservations WHERE work_order_id = $1 AND part_id = $2',
+    [workOrderId, partId],
   );
+  return rows[0].id as string;
+}
+
+async function issue(workOrderId: string, partId: string, quantity: number) {
+  const reservationId = await reservationOf(workOrderId, partId);
   await inShop(() =>
-    app.get(StockLedgerService).move({
-      type: 'ISSUE',
-      partId,
-      from: 'RESERVED',
-      to: 'WORK_ORDER',
-      quantity,
-      unitCostSatang: 130_000,
-      workOrderId,
-      reservationId: id,
-      actorUserId: shop.ownerId,
-    }),
+    app
+      .get(InventoryService)
+      .issue(shop.ownerId, workOrderId, [{ reservationId, quantity }]),
   );
 }
 
@@ -341,13 +343,6 @@ describe('cancelling at the same time as a RECEIPT', () => {
     return { part, order };
   }
 
-  const owner = (): Actor => ({
-    userId: shop.ownerId,
-    sessionId: randomUUID(),
-    role: 'OWNER',
-    shopTimezone: 'Asia/Bangkok',
-  });
-
   it('also releases what the RECEIPT allocates while it waits', async () => {
     const { part, order } = await halfSupplied();
 
@@ -411,6 +406,121 @@ describe('cancelling at the same time as a RECEIPT', () => {
       });
     }
     // Five rounds of several requests, which passes the default 5s on a busy machine.
+  }, 30_000);
+});
+
+describe('cancelling at the same time as an Issue', () => {
+  /**
+   * A Work Order being repaired that holds two screens and one battery, and waits
+   * for one more battery. The Issue asks for one of each.
+   */
+  async function beingRepaired() {
+    const screen = await createPart();
+    const battery = await createPart();
+    await receive(screen.id, 2);
+    await receive(battery.id, 1);
+    const order = await workOrderAt('IN_PROGRESS');
+    await reserve(order.id, screen.id, 2);
+    await reserve(order.id, battery.id, 2);
+    const lines = [
+      {
+        reservationId: await reservationOf(order.id, screen.id),
+        quantity: 1,
+      },
+      {
+        reservationId: await reservationOf(order.id, battery.id),
+        quantity: 1,
+      },
+    ];
+    return { screen, battery, order, lines };
+  }
+
+  type Repair = Awaited<ReturnType<typeof beingRepaired>>;
+
+  const sendIssue = ({ order, lines }: Repair) =>
+    shop.owner.post(`/api/work-orders/${order.id}/parts/issues`, { lines });
+
+  /** Cancelled, with the Issue done in full (`issued` 1) or not at all (0). */
+  async function expectCancelled(
+    { screen, battery, order }: Repair,
+    issued: 0 | 1,
+  ) {
+    const workOrder = order.number;
+    const released = (quantity: number) =>
+      quantity > 0 ? [{ workOrder, quantity }] : [];
+    expect(await stockOf(screen.id)).toEqual({
+      available: 2 - issued,
+      reserved: 0,
+      reservations: [{ workOrder, quantity: 2, issued, released: 2 - issued }],
+      requests: [],
+      releases: released(2 - issued),
+    });
+    expect(await stockOf(battery.id)).toEqual({
+      available: 1 - issued,
+      reserved: 0,
+      reservations: [{ workOrder, quantity: 1, issued, released: 1 - issued }],
+      requests: [{ workOrder, quantity: 1, allocated: 0, status: 'CANCELLED' }],
+      releases: released(1 - issued),
+    });
+    const { rows } = await admin.query(
+      `SELECT status,
+              (SELECT count(*)::int FROM stock_movements
+                WHERE work_order_id = w.id AND movement_type = 'ISSUE') AS issues
+         FROM work_orders w WHERE id = $1`,
+      [order.id],
+    );
+    expect(rows).toEqual([{ status: 'CANCELLED', issues: 2 * issued }]);
+  }
+
+  it('releases only what an Issue ahead of it left', async () => {
+    const repair = await beingRepaired();
+
+    const holding = await holdOpen(app, shop.id, () =>
+      app
+        .get(WorkOrderPartsService)
+        .issue(owner(), repair.order.id, { lines: repair.lines }, randomUUID()),
+    );
+    const cancelling = changeStatus(repair.order.id, 'CANCELLED');
+    await untilWorkOrderIsAwaited(admin);
+    await holding.commit();
+
+    expect((await cancelling).status).toBe(200);
+    await expectCancelled(repair, 1);
+  });
+
+  it('refuses an Issue that waits for it, which takes nothing', async () => {
+    const repair = await beingRepaired();
+
+    const holding = await holdOpen(app, shop.id, () =>
+      app.get(WorkOrdersService).changeStatus(owner(), repair.order.id, {
+        to: 'CANCELLED',
+        reason: 'x',
+      }),
+    );
+    const issuing = sendIssue(repair);
+    // The Work Order, not the stock: the status is read again before any stock.
+    await untilWorkOrderIsAwaited(admin);
+    await holding.commit();
+
+    const response = await issuing;
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('NOT_IN_PROGRESS');
+    await expectCancelled(repair, 0);
+  });
+
+  it('does all of the Issue or none of it however the two fall', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      const repair = await beingRepaired();
+
+      const [cancelled, issued] = await Promise.all([
+        changeStatus(repair.order.id, 'CANCELLED'),
+        sendIssue(repair),
+      ]);
+
+      expect(cancelled.status).toBe(200);
+      expect([201, 409]).toContain(issued.status);
+      await expectCancelled(repair, issued.status === 201 ? 1 : 0);
+    }
   }, 30_000);
 });
 

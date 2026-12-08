@@ -8,7 +8,11 @@ import {
 } from '@nestjs/common';
 import {
   issuePartsRequestSchema,
+  markPartsDefectiveRequestSchema,
+  returnPartsRequestSchema,
   type IssuePartsRequest,
+  type MarkPartsDefectiveRequest,
+  type ReturnPartsRequest,
 } from '@repairflow/contracts';
 import { CurrentActor, type Actor } from '../actor.js';
 import { IdempotencyKey } from '../idempotency-key.js';
@@ -34,5 +38,26 @@ export class WorkOrderPartsController {
     @IdempotencyKey() key: string,
   ) {
     return this.parts.issue(actor, id, body, key);
+  }
+
+  @Post('returns')
+  @RetryOnDeadlock()
+  returnUnused(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(returnPartsRequestSchema)) body: ReturnPartsRequest,
+  ) {
+    return this.parts.returnUnused(actor, id, body);
+  }
+
+  @Post('defects')
+  @RetryOnDeadlock()
+  markDefective(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(markPartsDefectiveRequestSchema))
+    body: MarkPartsDefectiveRequest,
+  ) {
+    return this.parts.markDefective(actor, id, body);
   }
 }

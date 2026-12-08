@@ -10,17 +10,21 @@
 - [x] `WAITING_FOR_PARTS → IN_PROGRESS` ถูกปฏิเสธด้วย 409 ถ้างานยังมี Part Request ที่ `QUEUED` และ `allowed.statuses` ไม่เสนอสถานะนั้น (AC-20)
 - [x] หน้า Work Order บอกว่าซ่อมต่อไม่ได้เพราะรออะไหล่
 - [x] เทสต์: ยกเลิกพร้อมกับ `RECEIPT` ของ Part เดียวกัน ไม่เหลือ Reservation ของงานที่ยกเลิก
-- [ ] เทสต์: ยกเลิกพร้อมกับ Issue ได้ผลใดผลหนึ่งครบถ้วน และยอดตรง
+- [x] เทสต์: ยกเลิกพร้อมกับ Issue ได้ผลใดผลหนึ่งครบถ้วน และยอดตรง
 - [x] เทสต์: error กลาง transaction แล้วสถานะงานและยอดไม่เปลี่ยน
 
 ## Comments
 
-โค้ดเสร็จและเทสต์ผ่านในเครื่อง ([`release.integration-spec.ts`](../../../apps/api/test/release.integration-spec.ts)) ยกเว้นข้อเดียว ยังไม่ได้ merge ขึ้น production และ deploy ตาม Definition of Done เจ้าของโปรเจกต์ต้องอ่านโค้ดเพราะเป็นการเปลี่ยนสต็อก ไม่มี migration ใหม่
+โค้ดเสร็จและเทสต์ผ่านในเครื่อง ([`release.integration-spec.ts`](../../../apps/api/test/release.integration-spec.ts)) ยังไม่ได้ merge ขึ้น production และ deploy ตาม Definition of Done เจ้าของโปรเจกต์ต้องอ่านโค้ดเพราะเป็นการเปลี่ยนสต็อก ไม่มี migration ใหม่
 
 ที่ยังไม่ได้ทำ:
 
-- เทสต์ "ยกเลิกพร้อมกับ Issue" เขียนไม่ได้เพราะยังไม่มี Issue [ตั๋ว 07](07-issue.md) ต้องเพิ่ม ใช้ `holdOpen` ใน [`support.ts`](../../../apps/api/test/support.ts) ได้ และ Issue ต้องล็อก Work Order แล้วตรวจสถานะใหม่ก่อนล็อกสต็อก
 - ข้อความ "ซ่อมต่อไม่ได้เพราะรออะไหล่" บนหน้า Work Order ผ่านแค่ build และ lint ยังไม่ได้เปิดดูในเบราว์เซอร์ และบน production ยังไม่มีทางเกิดกรณีนี้จนกว่าจะมี Approval
+
+เพิ่มหลัง merge [ตั๋ว 07](07-issue.md):
+
+- เทสต์ "ยกเลิกพร้อมกับ Issue" อยู่ใน [`release.integration-spec.ts`](../../../apps/api/test/release.integration-spec.ts) ครอบคลุมทั้ง Issue ก่อน (ยกเลิก `RELEASE` เฉพาะยอดที่เหลือ) ยกเลิกก่อน (Issue ตอบ 409 `NOT_IN_PROGRESS` และไม่เบิกเลย) และยิงพร้อมกันจริง 5 รอบ ทุกกรณียอดตรง
+- ยืนยันแล้วว่า `WorkOrderPartsService.issue` ล็อก Work Order และตรวจสถานะใหม่ก่อนล็อกสต็อก ไม่ต้องแก้โค้ด เทสต์รอที่ล็อกของ Work Order โดยเฉพาะ (`untilWorkOrderIsAwaited`) จึงจะล้มถ้าลำดับนี้เปลี่ยน
 
 สำหรับตั๋วถัดไป:
 
