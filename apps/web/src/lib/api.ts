@@ -1,4 +1,9 @@
-import { apiErrorSchema, CSRF_COOKIE, CSRF_HEADER } from "@repairflow/contracts";
+import {
+  apiErrorSchema,
+  CSRF_COOKIE,
+  CSRF_HEADER,
+  IDEMPOTENCY_HEADER,
+} from "@repairflow/contracts";
 import { z } from "zod";
 
 // Zod would otherwise compile with `new Function`, which the CSP refuses.
@@ -22,8 +27,14 @@ const csrfToken = () =>
     .find((pair) => pair.startsWith(`${CSRF_COOKIE}=`))
     ?.slice(CSRF_COOKIE.length + 1) ?? "";
 
-function send(method: Method, path: string, body?: unknown) {
+function send(
+  method: Method,
+  path: string,
+  body?: unknown,
+  idempotencyKey?: string,
+) {
   const headers: Record<string, string> = {};
+  if (idempotencyKey) headers[IDEMPOTENCY_HEADER] = idempotencyKey;
   if (method !== "GET") headers[CSRF_HEADER] = csrfToken();
   let payload: BodyInit | undefined;
   if (body instanceof Blob) {
@@ -58,17 +69,20 @@ export async function api<T = void>(
   method: Method,
   path: string,
   body?: unknown,
+  /** For routes that refuse to do the same thing twice. */
+  { idempotencyKey }: { idempotencyKey?: string } = {},
 ): Promise<T> {
-  let response = await send(method, path, body);
+  const attempt = () => send(method, path, body, idempotencyKey);
+  let response = await attempt();
   let failure = response.ok ? null : await failureOf(response);
 
   // A 401 means nothing ran, so sending the same request again is safe.
   if (failure?.code === "UNAUTHENTICATED") {
     response = await oneAtATime(async () => {
-      const again = await send(method, path, body);
+      const again = await attempt();
       if (again.status !== 401) return again;
       const refreshed = await send("POST", "/api/auth/refresh");
-      return refreshed.ok ? send(method, path, body) : refreshed;
+      return refreshed.ok ? attempt() : refreshed;
     });
     failure = response.ok ? null : await failureOf(response);
   }

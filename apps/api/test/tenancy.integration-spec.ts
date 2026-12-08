@@ -22,6 +22,7 @@ const SHOP_TABLES = [
   'audit_logs',
   'customers',
   'devices',
+  'idempotency_keys',
   'login_attempts',
   'notifications',
   'part_requests',
@@ -80,6 +81,11 @@ async function stockRows(shop: TestShop, workOrderId: string) {
     `INSERT INTO notifications (shop_id, recipient_user_id, work_order_id, event_type, body)
      VALUES ($1, $2, $3, 'e', 'b')`,
     [shop.id, shop.ownerId, workOrderId],
+  );
+  await admin.query(
+    `INSERT INTO idempotency_keys (shop_id, operation, key, request_hash)
+     VALUES ($1, 'RECEIPT', 'k', 'h')`,
+    [shop.id],
   );
 }
 
@@ -233,6 +239,9 @@ it.each([
   ['DELETE FROM reservations'],
   ['DELETE FROM part_requests'],
   ['DELETE FROM notifications'],
+  ['DELETE FROM idempotency_keys'],
+  // Only the stored answer can be filled in.
+  ["UPDATE idempotency_keys SET request_hash = 'x'"],
   // Only read_at can change.
   ["UPDATE notifications SET body = 'x'"],
   ['UPDATE notifications SET recipient_user_id = id'],

@@ -13,6 +13,7 @@ import { forbidUnless, type Actor } from '../actor.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { DatabaseService } from '../database/database.service.js';
 import { isUniqueViolation } from '../database/errors.js';
+import { IdempotencyService } from '../database/idempotency.service.js';
 import { apiError } from '../errors.js';
 import { containing } from '../like.js';
 import { UsersService } from '../users/users.service.js';
@@ -105,6 +106,7 @@ export class InventoryService {
     private readonly auditLogs: AuditLogsService,
     private readonly ledger: StockLedgerService,
     private readonly users: UsersService,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
   private withLevels() {
@@ -190,20 +192,34 @@ export class InventoryService {
   async receive(
     actor: Actor,
     partId: string,
-    { quantity, to, unitCostSatang }: ReceiveStockRequest,
+    input: ReceiveStockRequest,
+    idempotencyKey: string,
   ): Promise<Part> {
     forbidUnless(canReceiveStock(actor.role));
-    await this.ledger.move({
-      type: 'RECEIPT',
-      partId,
-      from: 'EXTERNAL',
-      to,
-      quantity,
-      unitCostSatang,
-      actorUserId: actor.userId,
-    });
-    // After the move, so stock levels are locked before any other row.
-    return this.update(actor, partId, { unitCostSatang });
+    const { quantity, to, unitCostSatang } = input;
+    // Sent twice, a RECEIPT would count stock that is not on the shelf.
+    return this.idempotency.run(
+      {
+        operation: 'RECEIPT',
+        key: idempotencyKey,
+        actorUserId: actor.userId,
+        input: { partId, ...input },
+        responseStatus: 201,
+      },
+      async () => {
+        await this.ledger.move({
+          type: 'RECEIPT',
+          partId,
+          from: 'EXTERNAL',
+          to,
+          quantity,
+          unitCostSatang,
+          actorUserId: actor.userId,
+        });
+        // After the move, so stock levels are locked before any other row.
+        return this.update(actor, partId, { unitCostSatang });
+      },
+    );
   }
 
   /** One of the Owner's Actions on a Part's stock, apart from RECEIPT. */
