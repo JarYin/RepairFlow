@@ -52,7 +52,7 @@ class DiskBlobStore extends BlobStore {
 
 class MissingBlobStore extends BlobStore {
   put(): Promise<never> {
-    return Promise.reject(new Error('BLOB_READ_WRITE_TOKEN is not set'));
+    return Promise.reject(new Error('No Blob store is configured'));
   }
 
   read(): Promise<never> {
@@ -63,7 +63,10 @@ class MissingBlobStore extends BlobStore {
 // In production without a token, photos fail and everything else works (AC-08). A
 // function's disk does not last, so it is never a silent stand-in there.
 export function createBlobStore(): BlobStore {
-  if (process.env.BLOB_READ_WRITE_TOKEN) return new VercelBlobStore();
+  // The library takes either a token, or the store id with the token Vercel gives each
+  // function (OIDC).
+  const { BLOB_READ_WRITE_TOKEN, BLOB_STORE_ID } = process.env;
+  if (BLOB_READ_WRITE_TOKEN || BLOB_STORE_ID) return new VercelBlobStore();
   return process.env.NODE_ENV === 'production'
     ? new MissingBlobStore()
     : new DiskBlobStore();

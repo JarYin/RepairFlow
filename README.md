@@ -34,7 +34,7 @@ Environment variable ของ Vercel เป็นของโปรเจกต
 | `DATABASE_URL` | pooler ของ Neon ด้วย `app_tenant` เท่านั้น ดู[ฐานข้อมูลบน Neon](#ฐานข้อมูลบน-neon) | API ไม่สตาร์ต ถ้าใส่ role ที่มี `BYPASSRLS` เช่น `neondb_owner` API จะปฏิเสธการทำงานกับข้อมูลร้านทุกคำขอ |
 | `JWT_SECRET` | สุ่มอย่างน้อย 32 ตัว เช่น `openssl rand -base64 48` | API ไม่สตาร์ต |
 | `WEB_ORIGIN` | โดเมน production เช่น `https://<project>.vercel.app` | API ไม่สตาร์ต ถ้าผิด คำขอที่แก้ข้อมูลถูกปฏิเสธด้วย `BAD_ORIGIN` |
-| `BLOB_READ_WRITE_TOKEN` | token ของ Blob store แบบ private | อัปโหลดรูปไม่ได้ ส่วนอื่นทำงานปกติ |
+| `BLOB_STORE_ID` หรือ `BLOB_READ_WRITE_TOKEN` | Blob store แบบ private ที่ผูกกับโปรเจกต์ (Vercel ใส่ `BLOB_STORE_ID` ให้เองตอนผูก) | อัปโหลดรูปไม่ได้ ส่วนอื่นทำงานปกติ |
 
 ### GitHub Environment `production`
 
