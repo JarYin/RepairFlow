@@ -98,6 +98,8 @@ export const workOrderDetailSchema = workOrderSummarySchema.extend({
     }),
   ),
   images: z.array(z.object({ id: z.uuid() })),
+  // WAITING_FOR_PARTS with a Part Request still queued, so the repair cannot carry on.
+  waitingForParts: z.boolean(),
   // What this caller may do now, so the Web shows buttons without repeating the rules.
   // The API still checks every request.
   allowed: z.object({

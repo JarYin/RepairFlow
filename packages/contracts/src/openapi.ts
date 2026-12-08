@@ -38,6 +38,7 @@ import {
   updateUserRequestSchema,
   userSchema,
 } from './users.js';
+import { issuePartsRequestSchema, workOrderPartsSchema } from './work-order-parts.js';
 import {
   assignTechnicianRequestSchema,
   changeStatusRequestSchema,
@@ -118,6 +119,8 @@ const ROUTES: [Method, string, Operation][] = [
   ['put', '/api/work-orders/{id}/repair-notes', { summary: 'Record the repair result', body: repairNotesRequestSchema, response: workOrderDetailSchema }],
   ['post', '/api/work-orders/{id}/images', { summary: 'Add a photo (raw image body)', status: 201, response: workOrderDetailSchema }],
   ['get', '/api/work-orders/{id}/images/{imageId}', { summary: 'Read a private photo' }],
+  ['get', '/api/work-orders/{id}/parts', { summary: 'Reservations and Part Requests of a Work Order', response: workOrderPartsSchema }],
+  ['post', '/api/work-orders/{id}/parts/issues', { summary: 'Issue reserved Parts, all lines or none', status: 201, body: issuePartsRequestSchema, response: workOrderPartsSchema, idempotent: true }],
 ];
 
 export function buildOpenApiDocument(): ReturnType<typeof createDocument> {
