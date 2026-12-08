@@ -1,13 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import type {
   CreatePartRequest,
+  IssuePartsRequest,
   Part,
   ReceiveStockRequest,
   StockMovementListQuery,
   StockMovementPage,
   UpdatePartRequest,
+  WorkOrderParts,
 } from '@repairflow/contracts';
-import { asc, count, desc, eq, ilike, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  sql,
+} from 'drizzle-orm';
 import { forbidUnless, type Actor } from '../actor.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { DatabaseService } from '../database/database.service.js';
@@ -23,7 +35,13 @@ import {
   canViewStock,
   canViewStockMovements,
 } from './inventory.policy.js';
-import { parts, stockLevels, stockMovements } from './inventory.tables.js';
+import {
+  partRequests,
+  parts,
+  reservations,
+  stockLevels,
+  stockMovements,
+} from './inventory.tables.js';
 import { StockLedgerService } from './stock-ledger.service.js';
 
 export const MOVEMENT_PAGE_SIZE = 20;
@@ -215,6 +233,138 @@ export class InventoryService {
       short ||= queued > 0;
     }
     return { short };
+  }
+
+  /**
+   * Issues from this Work Order's Reservations, in the caller's transaction, at each
+   * Part's unit cost. Either every line is issued or the call throws: 404 for a
+   * Reservation the Work Order does not have, 409 INSUFFICIENT_RESERVATION for more
+   * than one still holds.
+   *
+   * For other modules, as `reserve` is: the caller checks permission and holds the
+   * Work Order's lock.
+   */
+  async issue(
+    actorUserId: string,
+    workOrderId: string,
+    lines: IssuePartsRequest['lines'],
+  ): Promise<void> {
+    // A Reservation never changes its Part, so this needs no lock, and the levels
+    // can be locked before the Reservations are.
+    const held = await this.database.tx
+      .select({
+        id: reservations.id,
+        partId: reservations.partId,
+      })
+      .from(reservations)
+      .where(
+        and(
+          eq(reservations.workOrderId, workOrderId),
+          inArray(
+            reservations.id,
+            lines.map((line) => line.reservationId),
+          ),
+        ),
+      );
+    const partOf = new Map(held.map(({ id, partId }) => [id, partId]));
+    const issued = lines.map(({ reservationId, quantity }) => {
+      const id = reservationId.toLowerCase();
+      const partId = partOf.get(id);
+      if (!partId) {
+        throw apiError(
+          404,
+          'NOT_FOUND',
+          'ไม่พบ Reservation ของ Work Order นี้',
+        );
+      }
+      return { reservationId: id, partId, quantity };
+    });
+    await this.ledger.lockLevels(issued.map((line) => line.partId));
+    // Read under that lock, which a RECEIPT holds while it changes a cost.
+    const costs = new Map(
+      (
+        await this.database.tx
+          .select({ id: parts.id, unitCostSatang: parts.unitCostSatang })
+          .from(parts)
+          .where(inArray(parts.id, [...partOf.values()]))
+      ).map(({ id, unitCostSatang }) => [id, unitCostSatang]),
+    );
+
+    for (const { reservationId, partId, quantity } of issued) {
+      // The condition is part of the UPDATE, so Postgres decides between two
+      // requests for what is left (ADR-0005).
+      const taken = await this.database.tx
+        .update(reservations)
+        .set({
+          issuedQuantity: sql`${reservations.issuedQuantity} + ${quantity}`,
+        })
+        .where(
+          and(
+            eq(reservations.id, reservationId),
+            gte(
+              sql`${reservations.quantity} - ${reservations.issuedQuantity}
+                - ${reservations.releasedQuantity}`,
+              quantity,
+            ),
+          ),
+        )
+        .returning({ id: reservations.id });
+      if (taken.length === 0) {
+        throw apiError(
+          409,
+          'INSUFFICIENT_RESERVATION',
+          'ยอดจองคงเหลือไม่พอให้เบิก',
+        );
+      }
+      await this.ledger.move({
+        type: 'ISSUE',
+        partId,
+        from: 'RESERVED',
+        to: 'WORK_ORDER',
+        quantity,
+        unitCostSatang: costs.get(partId)!,
+        workOrderId,
+        reservationId,
+        actorUserId,
+      });
+    }
+  }
+
+  /**
+   * The Reservations and Part Requests of a Work Order, by Part name. For other
+   * modules, so the permission check is the caller's.
+   */
+  async forWorkOrder(workOrderId: string): Promise<WorkOrderParts> {
+    const reserved = await this.database.tx
+      .select({ row: reservations, name: parts.name })
+      .from(reservations)
+      .innerJoin(parts, eq(parts.id, reservations.partId))
+      .where(eq(reservations.workOrderId, workOrderId))
+      .orderBy(asc(sql`lower(${parts.name})`), asc(reservations.id));
+    const requested = await this.database.tx
+      .select({ row: partRequests, name: parts.name })
+      .from(partRequests)
+      .innerJoin(parts, eq(parts.id, partRequests.partId))
+      .where(eq(partRequests.workOrderId, workOrderId))
+      .orderBy(asc(sql`lower(${parts.name})`), asc(partRequests.id));
+
+    return {
+      reservations: reserved.map(({ row, name }) => ({
+        id: row.id,
+        part: { id: row.partId, name },
+        quantity: row.quantity,
+        issuedQuantity: row.issuedQuantity,
+        releasedQuantity: row.releasedQuantity,
+        returnedQuantity: row.returnedQuantity,
+      })),
+      partRequests: requested.map(({ row, name }) => ({
+        id: row.id,
+        part: { id: row.partId, name },
+        quantity: row.quantity,
+        allocatedQuantity: row.allocatedQuantity,
+        status: row.status,
+      })),
+    };
   }
 
   async movements(

@@ -258,6 +258,7 @@ Serial และ lot, หลายคลัง, RMA เต็มรูปแบ�
 
 - ใช้ `Idempotency-Key` กับ `RECEIPT`, Issue, Approval และการบันทึก Payment โดยเก็บ key ใน transaction เดียวกับงานนั้น
 - การ Issue หลายรายการสำเร็จหรือล้มเหลวพร้อมกันทั้งใบ
+- retry เมื่อ `40P01` ทำที่ `ShopTransactionInterceptor` โดยรันทั้ง transaction และ handler ใหม่ไม่เกิน 3 ครั้ง เฉพาะ route ที่ติด `@RetryOnDeadlock()` ห้ามติดกับ route ที่มีผลนอกฐานข้อมูล เช่น อัปโหลดรูป
 - มีการตรวจว่ายอดคงเหลือตรงกับผลรวมของ Stock Movement
 
 ## การเงิน

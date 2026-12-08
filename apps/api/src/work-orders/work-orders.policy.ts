@@ -21,6 +21,10 @@ const isRepairer = (actor: Actor, order: Assignable) =>
   actor.role === 'OWNER' ||
   (actor.role === 'TECHNICIAN' && order.technicianUserId === actor.userId);
 
+// Issuing also needs the Work Order to be IN_PROGRESS, which the service checks apart
+// so that the answer says why.
+export const canIssueParts = isRepairer;
+
 export const mayMake = (
   actor: Actor,
   order: Assignable,
