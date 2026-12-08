@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Controller, Get, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { Public } from '../actor.js';
 import { SpikeSecretGuard } from './spike-secret.guard.js';
 
 const PROBE_COOKIE = 'spike_probe';
@@ -10,6 +11,7 @@ function hasCookie(request: Request, name: string): boolean {
   return header.split(';').some((pair) => pair.trim().startsWith(`${name}=`));
 }
 
+@Public({ allowAnyOrigin: true })
 @Controller('spike')
 @UseGuards(SpikeSecretGuard)
 export class SpikeController {

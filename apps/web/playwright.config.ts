@@ -14,7 +14,16 @@ export default defineConfig({
     {
       command:
         "pnpm --filter api... build && pnpm --filter api start:prod",
-      env: { PORT: String(API_PORT) },
+      env: {
+        PORT: String(API_PORT),
+        // Throwaway values for the Postgres in compose.yaml (pnpm db:up, db:migrate).
+        DATABASE_URL: "postgres://app_tenant@127.0.0.1:5432/repairflow",
+        JWT_SECRET: "playwright-only-secret-that-signs-nothing-real",
+        WEB_ORIGIN: `http://localhost:${WEB_PORT}`,
+        // Every run signs up new Shops from one address.
+        SIGNUP_LIMIT_PER_IP: "100000",
+        SIGNUP_LIMIT_PER_DAY: "100000",
+      },
       url: `http://localhost:${API_PORT}/api/health`,
       timeout: 120_000,
     },

@@ -1,0 +1,83 @@
+import { apiErrorSchema, CSRF_COOKIE, CSRF_HEADER } from "@repairflow/contracts";
+import { z } from "zod";
+
+// Zod would otherwise compile with `new Function`, which the CSP refuses.
+z.config({ jitless: true });
+
+export class ApiFailure extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+type Method = "GET" | "POST" | "PUT" | "PATCH";
+
+const csrfToken = () =>
+  document.cookie
+    .split("; ")
+    .find((pair) => pair.startsWith(`${CSRF_COOKIE}=`))
+    ?.slice(CSRF_COOKIE.length + 1) ?? "";
+
+function send(method: Method, path: string, body?: unknown) {
+  const headers: Record<string, string> = {};
+  if (method !== "GET") headers[CSRF_HEADER] = csrfToken();
+  let payload: BodyInit | undefined;
+  if (body instanceof Blob) {
+    headers["content-type"] = body.type;
+    payload = body;
+  } else if (body !== undefined) {
+    headers["content-type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  return fetch(path, { method, headers, body: payload });
+}
+
+async function failureOf(response: Response): Promise<ApiFailure> {
+  const parsed = apiErrorSchema.safeParse(
+    await response.json().catch(() => null),
+  );
+  return new ApiFailure(
+    response.status,
+    (parsed.success && parsed.data.code) || "ERROR",
+    parsed.success ? parsed.data.message : "เกิดข้อผิดพลาด กรุณาลองใหม่",
+  );
+}
+
+// Refresh tokens are single use, and using one twice ends the session. So one tab at a
+// time refreshes, and the others find the new cookies already there.
+const oneAtATime = <T>(work: () => Promise<T>): Promise<T> =>
+  navigator.locks
+    ? (navigator.locks.request("repairflow-refresh", work) as Promise<T>)
+    : work();
+
+export async function api<T = void>(
+  method: Method,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  let response = await send(method, path, body);
+  let failure = response.ok ? null : await failureOf(response);
+
+  // A 401 means nothing ran, so sending the same request again is safe.
+  if (failure?.code === "UNAUTHENTICATED") {
+    response = await oneAtATime(async () => {
+      const again = await send(method, path, body);
+      if (again.status !== 401) return again;
+      const refreshed = await send("POST", "/api/auth/refresh");
+      return refreshed.ok ? send(method, path, body) : refreshed;
+    });
+    failure = response.ok ? null : await failureOf(response);
+  }
+
+  if (failure) throw failure;
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+export const errorMessage = (error: unknown) =>
+  error instanceof ApiFailure
+    ? error.message
+    : "ติดต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่";

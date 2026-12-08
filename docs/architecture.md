@@ -53,7 +53,7 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 | `auth` | ล็อกอิน, token, การตรวจ request | `users`, `shops`, `audit-logs` |
 | `customers` | Customer และ Device | `audit-logs` |
 | `inventory` | Part, ยอดตามสถานะ, Reservation, Issue, Part Request, Stock Movement | `notifications`, `audit-logs` |
-| `work-orders` | Work Order, การเปลี่ยนสถานะ, Status History, รูปภาพ | `customers`, `inventory`, `notifications`, `audit-logs` |
+| `work-orders` | Work Order, การเปลี่ยนสถานะ, Status History, รูปภาพ | `customers`, `users`, `inventory`, `notifications`, `audit-logs` |
 | `quotations` | Quotation และ Approval | `work-orders`, `inventory`, `notifications`, `audit-logs` |
 | `payments` | Payment และ Outstanding Balance | `quotations`, `audit-logs` |
 | `billing` | Subscription, Trial, `PaymentProvider` | `shops`, `audit-logs` |
@@ -62,7 +62,7 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 
 ตารางนี้เป็นจุดเริ่มต้นและปรับได้ตอนลงมือ แต่ต้องคงกฎเหล่านี้:
 
-- โมดูลห้าม query ตารางของโมดูลอื่น ยกเว้น `reports`
+- โมดูลห้าม query ตารางของโมดูลอื่น ยกเว้น `reports` ตารางของแต่ละโมดูลประกาศใน `*.tables.ts` และ dependency-cruiser ห้าม import ข้ามโมดูล
 - กราฟการเรียกต้องไม่มีวงจร และ CI บังคับด้วย dependency-cruiser
 - โมดูล import โมดูลอื่นได้จากไฟล์ที่อยู่ระดับบนสุดของโมดูลนั้นเท่านั้น ห้าม import จากโฟลเดอร์ย่อย เพราะ dependency-cruiser จะมองไม่เห็นวงจรที่ผ่านเส้นทางแบบนั้น
 - `work-orders` ต้องรู้ Outstanding Balance ก่อนเปลี่ยนเป็น Delivered แต่ `payments` อยู่สูงกว่าในกราฟ จึงให้ `work-orders` ประกาศ port และให้ `payments` เป็นผู้ implement
@@ -83,6 +83,8 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 - role ของแอปต้องมี `rolsuper = false` และ `rolbypassrls = false`
 - ใช้ composite foreign key `(shop_id, id)` กันการอ้างอิงข้ามร้าน
 - query ที่ไม่ได้ตั้ง `shop_id` ต้องไม่คืนข้อมูลของร้านใด
+- API ปฏิเสธการทำงานกับข้อมูลร้านถ้า role ที่ต่อเป็น superuser หรือมี `BYPASSRLS`
+- ทางเดียวที่มองข้ามร้านคือฟังก์ชัน `shop_id_for_slug` ซึ่งคืนเฉพาะ `id` ใช้ตอนล็อกอินและรับลิงก์
 - เชื่อมต่อด้วย `pg` Pool และ `attachDatabasePool` เพราะ HTTP driver ของ Neon ไม่รองรับ interactive transaction
 
 ### ลำดับการทำงานของ request
@@ -105,7 +107,7 @@ flowchart TD
 - **การล็อกอิน:** พนักงานและ Customer ใช้ `/s/:shopSlug/login` ส่วน Platform Admin แยกหน้า
 - **Token:** access JWT อายุ 10 นาที และ refresh token ที่หมุนทุกครั้ง เก็บ hash ใน DB และเพิกถอนทั้งชุดเมื่อพบการใช้ซ้ำ
 - **Cookie:** httpOnly, Secure, `SameSite=Strict` โดย refresh token จำกัด path ที่ endpoint สำหรับ refresh
-- **การป้องกันอื่น:** ตรวจ `Origin`, CSRF token, CSP แบบเข้มงวด, `scrypt` สำหรับรหัสผ่าน และจำกัดการล็อกอินผิดด้วยข้อมูลใน Postgres
+- **การป้องกันอื่น:** ตรวจ `Origin`, CSRF token, CSP แบบเข้มงวดด้วย nonce (จึงปิด `cacheComponents` ของ Next.js เพราะใช้ร่วมกันไม่ได้), `scrypt` สำหรับรหัสผ่าน และจำกัดการล็อกอินผิดด้วยข้อมูลใน Postgres
 - **การเพิกถอน:** การตรวจกับ DB ทุก request ทำให้การระงับร้านและการเปลี่ยนบทบาทมีผลทันที
 - **ลิงก์เชิญและ reset:** ใช้ครั้งเดียว มีวันหมดอายุ และเก็บเฉพาะ hash Receptionist ออกให้ Customer ได้ และ Owner ออกให้พนักงานได้
 - **การกู้บัญชี Owner:** ใช้ recovery codes ถ้าหายให้กู้ผ่าน CLI พร้อมบันทึก Audit Log

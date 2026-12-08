@@ -31,6 +31,15 @@ module.exports = {
       to: { path: '^src/[^/]+/.+/', pathNot: '^src/$1/' },
     },
     {
+      name: 'no-foreign-tables',
+      comment:
+        'A module queries only its own tables (ADR-0002). Ask the owning module ' +
+        'through its service. reports is the exception once it exists.',
+      severity: 'error',
+      from: { path: '^src/([^/]+)/', pathNot: '^src/reports/' },
+      to: { path: '[.]tables[.]ts$', pathNot: '^src/$1/' },
+    },
+    {
       name: 'no-unresolvable-import',
       comment: 'An import that cannot be followed is an edge the cycle rules cannot see.',
       severity: 'error',

@@ -1,0 +1,252 @@
+"use client";
+
+import {
+  MAX_IMAGES_PER_WORK_ORDER,
+  type Technician,
+  type WorkOrderDetail,
+  type WorkOrderStatus,
+} from "@repairflow/contracts";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import {
+  Button,
+  Card,
+  ErrorNote,
+  Field,
+  Input,
+  Select,
+  StatusBadge,
+  Textarea,
+} from "@/components/ui";
+import { api, errorMessage } from "@/lib/api";
+import { compressImage } from "@/lib/compress-image";
+import { date, dateTime, STATUS_LABELS } from "@/lib/labels";
+import { useLoad } from "@/lib/use-load";
+import { Photo } from "./photo";
+
+export function WorkOrderView({
+  id,
+  failedPhotos,
+}: {
+  id: string;
+  failedPhotos: number;
+}) {
+  const path = `/api/work-orders/${id}`;
+  const { data: order, error, setData } = useLoad<WorkOrderDetail>(path);
+  const technicians = useLoad<Technician[]>("/api/users/technicians");
+  const [problem, setProblem] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  if (!order) {
+    return error ? (
+      <ErrorNote>{errorMessage(error)}</ErrorNote>
+    ) : (
+      <p>กำลังโหลด…</p>
+    );
+  }
+
+  // Every action answers with the Work Order as it now is. A failed one changes nothing.
+  async function act(work: () => Promise<WorkOrderDetail>) {
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      setData(await work());
+    } catch (failure) {
+      setProblem(errorMessage(failure));
+    }
+    setBusy(false);
+  }
+
+  const changeStatus = (to: WorkOrderStatus, reason?: string) =>
+    act(() => api("POST", `${path}/status`, { to, reason }));
+
+  function cancel(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = String(new FormData(event.currentTarget).get("reason"));
+    void changeStatus("CANCELLED", reason);
+  }
+
+  function saveNotes(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const repairNotes = String(
+      new FormData(event.currentTarget).get("repairNotes"),
+    );
+    void act(() => api("PUT", `${path}/repair-notes`, { repairNotes }));
+  }
+
+  const forward = order.allowed.statuses.filter((to) => to !== "CANCELLED");
+  const { device, customer, technician } = order;
+
+  return (
+    <>
+      <Link className="text-sm text-blue-600 underline" href="/work-orders">
+        ← Work Orders
+      </Link>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold">WO-{order.number}</h1>
+        <StatusBadge status={order.status} />
+        {order.promisedDate && (
+          <span className="text-sm">
+            Promised Date {date(order.promisedDate)}
+          </span>
+        )}
+        {order.overdue && (
+          <span className="text-sm font-medium text-red-600">เกินกำหนด</span>
+        )}
+      </div>
+
+      {failedPhotos > 0 && (
+        <ErrorNote>
+          เปิดงานแล้ว แต่อัปโหลดรูปไม่สำเร็จ {failedPhotos} รูป
+          ลองแนบใหม่ด้านล่างได้
+        </ErrorNote>
+      )}
+      <ErrorNote>{problem}</ErrorNote>
+
+      <Card title="ข้อมูลงาน">
+        <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[8rem_1fr]">
+          <dt className="text-neutral-500">Customer</dt>
+          <dd>
+            {customer.name} {customer.phone}
+          </dd>
+          <dt className="text-neutral-500">Device</dt>
+          <dd>
+            {device.brand} {device.model} {device.serialNumber}
+          </dd>
+          <dt className="text-neutral-500">อาการ</dt>
+          <dd className="whitespace-pre-wrap">{order.problemDescription}</dd>
+          {order.cancellationReason && (
+            <>
+              <dt className="text-neutral-500">เหตุผลยกเลิก</dt>
+              <dd>{order.cancellationReason}</dd>
+            </>
+          )}
+          <dt className="text-neutral-500">Technician</dt>
+          <dd>
+            {order.allowed.assignTechnician ? (
+              <Select
+                aria-label="Technician"
+                disabled={busy}
+                value={technician?.id ?? ""}
+                onChange={(event) =>
+                  void act(() =>
+                    api("PUT", `${path}/technician`, {
+                      technicianUserId: event.target.value || null,
+                    }),
+                  )
+                }
+              >
+                <option value="">ยังไม่มอบหมาย</option>
+                {/* The current one stays listed even if since disabled. */}
+                {technician &&
+                  !technicians.data?.some((one) => one.id === technician.id) && (
+                    <option value={technician.id}>
+                      {technician.displayName}
+                    </option>
+                  )}
+                {technicians.data?.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {one.displayName}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              (technician?.displayName ?? "ยังไม่มอบหมาย")
+            )}
+          </dd>
+        </dl>
+      </Card>
+
+      {order.allowed.statuses.length > 0 && (
+        <Card title="เปลี่ยนสถานะ">
+          <div className="flex flex-wrap gap-2">
+            {forward.map((to) => (
+              <Button
+                key={to}
+                disabled={busy}
+                onClick={() => void changeStatus(to)}
+              >
+                → {STATUS_LABELS[to]}
+              </Button>
+            ))}
+          </div>
+          {order.allowed.statuses.includes("CANCELLED") && (
+            <form onSubmit={cancel} className="flex flex-wrap items-end gap-2">
+              <Field label="เหตุผลที่ยกเลิก">
+                <Input name="reason" required />
+              </Field>
+              <Button type="submit" variant="danger" disabled={busy}>
+                ยกเลิก Work Order
+              </Button>
+            </form>
+          )}
+        </Card>
+      )}
+
+      <Card title="ผลการซ่อม">
+        {order.allowed.editRepairNotes ? (
+          <form onSubmit={saveNotes} className="space-y-2">
+            <Textarea
+              key={order.repairNotes}
+              name="repairNotes"
+              aria-label="ผลการซ่อม"
+              defaultValue={order.repairNotes ?? ""}
+            />
+            <Button type="submit" variant="secondary" disabled={busy}>
+              บันทึก
+            </Button>
+          </form>
+        ) : (
+          <p className="whitespace-pre-wrap text-sm">
+            {order.repairNotes ?? "ยังไม่มีบันทึก"}
+          </p>
+        )}
+      </Card>
+
+      <Card title={`รูปภาพ ${order.images.length}/${MAX_IMAGES_PER_WORK_ORDER}`}>
+        <div className="flex flex-wrap gap-2">
+          {order.images.map((image, index) => (
+            <Photo
+              key={image.id}
+              src={`${path}/images/${image.id}`}
+              label={`รูปที่ ${index + 1}`}
+            />
+          ))}
+        </div>
+        {order.allowed.addImage &&
+          order.images.length < MAX_IMAGES_PER_WORK_ORDER && (
+            <Field label="เพิ่มรูป">
+              <Input
+                type="file"
+                accept="image/*"
+                disabled={busy}
+                onChange={(event) => {
+                  const input = event.target;
+                  const file = input.files?.[0];
+                  if (!file) return;
+                  void act(async () =>
+                    api("POST", `${path}/images`, await compressImage(file)),
+                  ).then(() => (input.value = ""));
+                }}
+              />
+            </Field>
+          )}
+      </Card>
+
+      <Card title="Status History">
+        <ul aria-label="Status History" className="space-y-1 text-sm">
+          {order.history.map((entry) => (
+            <li key={entry.changedAt}>
+              <span className="text-neutral-500">
+                {dateTime(entry.changedAt)}
+              </span>{" "}
+              {entry.from ? STATUS_LABELS[entry.from] : "(เปิดงาน)"} →{" "}
+              {STATUS_LABELS[entry.to]} โดย {entry.changedBy}
+              {entry.reason && ` — ${entry.reason}`}
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </>
+  );
+}

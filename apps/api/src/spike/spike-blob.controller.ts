@@ -15,6 +15,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { SpikeBlobStore } from './spike-blob-store.js';
+import { Public } from '../actor.js';
 import { SpikeSecretGuard } from './spike-secret.guard.js';
 
 const MAX_BYTES = 1024 * 1024;
@@ -57,6 +58,7 @@ async function readBody(request: Request): Promise<Buffer> {
  * and delete it. That the Blob URL itself is closed to outsiders is checked from outside
  * by scripts/check-private-blob.mjs, since nothing in here can see that.
  */
+@Public({ allowAnyOrigin: true })
 @Controller('spike/blob')
 @UseGuards(SpikeSecretGuard)
 export class SpikeBlobController {

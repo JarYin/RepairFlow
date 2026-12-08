@@ -1,0 +1,360 @@
+import { Injectable } from '@nestjs/common';
+import type {
+  ChangeStatusRequest,
+  CreateWorkOrderRequest,
+  WorkOrderDetail,
+  WorkOrderListQuery,
+  WorkOrderPage,
+  WorkOrderStatus,
+  WorkOrderSummary,
+} from '@repairflow/contracts';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { forbidUnless, type Actor } from '../actor.js';
+import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
+import { CustomersService } from '../customers/customers.service.js';
+import { DatabaseService } from '../database/database.service.js';
+import { apiError } from '../errors.js';
+import { containing } from '../like.js';
+import { UsersService } from '../users/users.service.js';
+import { TRANSITIONS } from './transitions.js';
+import {
+  allowedStatuses,
+  canAddImage,
+  canAssignTechnician,
+  canEditRepairNotes,
+  canOpenWorkOrder,
+  canViewWorkOrders,
+  mayMake,
+} from './work-orders.policy.js';
+import {
+  statusHistory,
+  workOrderCounters,
+  workOrderImages,
+  workOrders,
+} from './work-orders.tables.js';
+
+export type WorkOrderRecord = typeof workOrders.$inferSelect;
+type Row = WorkOrderRecord & { overdue: boolean };
+
+export const PAGE_SIZE = 20;
+
+// Past the Promised Date, in the Shop's own calendar, and the repair not finished.
+const isOverdue = (timezone: string) =>
+  sql<boolean>`COALESCE(${workOrders.promisedDate} < (now() AT TIME ZONE ${timezone})::date
+    AND ${workOrders.status} NOT IN ('COMPLETED', 'CANCELLED', 'DELIVERED'), false)`;
+
+// Midnight at the start of that day where the Shop is.
+const startOfDay = (day: string, timezone: string) =>
+  sql`((${day}::date)::timestamp AT TIME ZONE ${timezone})`;
+
+@Injectable()
+export class WorkOrdersService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly customers: CustomersService,
+    private readonly users: UsersService,
+    private readonly auditLogs: AuditLogsService,
+  ) {}
+
+  async open(
+    actor: Actor,
+    request: CreateWorkOrderRequest,
+  ): Promise<WorkOrderDetail> {
+    forbidUnless(canOpenWorkOrder(actor));
+    const deviceId = await this.customers.resolveDevice(
+      actor,
+      request.customer,
+      request.device,
+    );
+    const [{ number }] = await this.database.tx
+      .insert(workOrderCounters)
+      .values({ shopId: this.database.shopId, lastNumber: 1 })
+      .onConflictDoUpdate({
+        target: workOrderCounters.shopId,
+        set: { lastNumber: sql`${workOrderCounters.lastNumber} + 1` },
+      })
+      .returning({ number: workOrderCounters.lastNumber });
+    const [order] = await this.database.tx
+      .insert(workOrders)
+      .values({
+        shopId: this.database.shopId,
+        number,
+        deviceId,
+        problemDescription: request.problemDescription,
+        promisedDate: request.promisedDate ?? null,
+        createdByUserId: actor.userId,
+      })
+      .returning({ id: workOrders.id });
+    await this.addHistory(actor, order.id, null, 'RECEIVED');
+    await this.record(actor, order.id, 'work_order.created', { number });
+    return this.detail(actor, order.id);
+  }
+
+  async list(actor: Actor, query: WorkOrderListQuery): Promise<WorkOrderPage> {
+    forbidUnless(canViewWorkOrders(actor));
+    const timezone = actor.shopTimezone;
+    const where: (SQL | undefined)[] = [];
+
+    if (query.status) where.push(eq(workOrders.status, query.status));
+    if (query.technicianId) {
+      where.push(eq(workOrders.technicianUserId, query.technicianId));
+    }
+    if (query.from) {
+      where.push(
+        sql`${workOrders.createdAt} >= ${startOfDay(query.from, timezone)}`,
+      );
+    }
+    if (query.to) {
+      where.push(
+        sql`${workOrders.createdAt} < ${startOfDay(query.to, timezone)} + interval '1 day'`,
+      );
+    }
+    if (query.overdue === 'true') where.push(isOverdue(timezone));
+    // Customers and Devices belong to another module, so ask it which Devices match.
+    if (query.customer) {
+      const ids = await this.customers.deviceIdsByCustomer(query.customer);
+      where.push(inArray(workOrders.deviceId, ids));
+    }
+    if (query.q) {
+      const ids = await this.customers.deviceIdsByModel(query.q);
+      const number = /^(?:wo-)?(\d{1,9})$/i.exec(query.q)?.[1];
+      where.push(
+        or(
+          ilike(workOrders.problemDescription, containing(query.q)),
+          inArray(workOrders.deviceId, ids),
+          number ? eq(workOrders.number, Number(number)) : undefined,
+        ),
+      );
+    }
+
+    const condition = and(...where);
+    const [{ total }] = await this.database.tx
+      .select({ total: count() })
+      .from(workOrders)
+      .where(condition);
+    const rows = await this.database.tx
+      .select({
+        ...getTableColumns(workOrders),
+        overdue: isOverdue(timezone),
+      })
+      .from(workOrders)
+      .where(condition)
+      .orderBy(desc(workOrders.number))
+      .limit(PAGE_SIZE)
+      .offset((query.page - 1) * PAGE_SIZE);
+
+    return {
+      items: await this.summaries(rows),
+      total,
+      page: query.page,
+      pageSize: PAGE_SIZE,
+    };
+  }
+
+  private async summaries(rows: Row[]): Promise<WorkOrderSummary[]> {
+    const owned = await this.customers.describeDevices(
+      rows.map((row) => row.deviceId),
+    );
+    const names = await this.users.displayNames(
+      rows.flatMap((row) => row.technicianUserId ?? []),
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      number: row.number,
+      status: row.status,
+      technician: row.technicianUserId
+        ? {
+            id: row.technicianUserId,
+            displayName: names.get(row.technicianUserId)!,
+          }
+        : null,
+      ...owned.get(row.deviceId)!,
+      promisedDate: row.promisedDate,
+      overdue: row.overdue,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  /** 404 also for another Shop's Work Order, which RLS does not let us see. */
+  async find(id: string, { lock = false } = {}): Promise<WorkOrderRecord> {
+    const query = this.database.tx
+      .select()
+      .from(workOrders)
+      .where(eq(workOrders.id, id));
+    const [order] = await (lock ? query.for('update') : query);
+    if (!order) throw apiError(404, 'NOT_FOUND', 'ไม่พบ Work Order');
+    return order;
+  }
+
+  async detail(actor: Actor, id: string): Promise<WorkOrderDetail> {
+    forbidUnless(canViewWorkOrders(actor));
+    const [row] = await this.database.tx
+      .select({
+        ...getTableColumns(workOrders),
+        overdue: isOverdue(actor.shopTimezone),
+      })
+      .from(workOrders)
+      .where(eq(workOrders.id, id));
+    if (!row) throw apiError(404, 'NOT_FOUND', 'ไม่พบ Work Order');
+
+    const history = await this.database.tx
+      .select()
+      .from(statusHistory)
+      .where(eq(statusHistory.workOrderId, id))
+      .orderBy(desc(statusHistory.changedAt));
+    const names = await this.users.displayNames(
+      history.map((entry) => entry.changedByUserId),
+    );
+    const images = await this.database.tx
+      .select({ id: workOrderImages.id })
+      .from(workOrderImages)
+      .where(eq(workOrderImages.workOrderId, id))
+      .orderBy(asc(workOrderImages.createdAt));
+    const [summary] = await this.summaries([row]);
+
+    return {
+      ...summary,
+      problemDescription: row.problemDescription,
+      repairNotes: row.repairNotes,
+      cancellationReason: row.cancellationReason,
+      history: history.map((entry) => ({
+        from: entry.fromStatus,
+        to: entry.toStatus,
+        changedBy: names.get(entry.changedByUserId)!,
+        reason: entry.reason,
+        changedAt: entry.changedAt!.toISOString(),
+      })),
+      images,
+      allowed: {
+        statuses: allowedStatuses(actor, row),
+        assignTechnician: canAssignTechnician(actor, row),
+        editRepairNotes: canEditRepairNotes(actor, row),
+        addImage: canAddImage(actor, row),
+      },
+    };
+  }
+
+  async changeStatus(
+    actor: Actor,
+    id: string,
+    { to, reason }: ChangeStatusRequest,
+  ): Promise<WorkOrderDetail> {
+    forbidUnless(canViewWorkOrders(actor));
+    // Locked until commit, so two changes at once cannot both start from one status.
+    const order = await this.find(id, { lock: true });
+    const transition = TRANSITIONS[order.status][to];
+    if (transition?.trigger !== 'manual') {
+      throw apiError(
+        409,
+        'INVALID_TRANSITION',
+        `เปลี่ยนสถานะจาก ${order.status} เป็น ${to} ไม่ได้`,
+      );
+    }
+    forbidUnless(mayMake(actor, order, transition));
+    if (to === 'CANCELLED' && !reason) {
+      throw apiError(400, 'REASON_REQUIRED', 'การยกเลิกต้องระบุเหตุผล');
+    }
+
+    await this.database.tx
+      .update(workOrders)
+      .set({
+        status: to,
+        ...(to === 'CANCELLED' && { cancellationReason: reason }),
+      })
+      .where(eq(workOrders.id, id));
+    await this.addHistory(actor, id, order.status, to, reason);
+    await this.record(actor, id, 'work_order.status_changed', {
+      from: order.status,
+      to,
+    });
+    return this.detail(actor, id);
+  }
+
+  async assignTechnician(
+    actor: Actor,
+    id: string,
+    technicianUserId: string | null,
+  ): Promise<WorkOrderDetail> {
+    forbidUnless(canViewWorkOrders(actor));
+    const order = await this.find(id, { lock: true });
+    forbidUnless(canAssignTechnician(actor, order));
+    if (technicianUserId) {
+      const technicians = await this.users.activeTechnicians();
+      if (!technicians.some((one) => one.id === technicianUserId)) {
+        throw apiError(400, 'UNKNOWN_TECHNICIAN', 'ไม่พบ Technician');
+      }
+    }
+    await this.database.tx
+      .update(workOrders)
+      .set({ technicianUserId })
+      .where(eq(workOrders.id, id));
+    await this.record(actor, id, 'work_order.assigned', {
+      from: order.technicianUserId,
+      to: technicianUserId,
+    });
+    return this.detail(actor, id);
+  }
+
+  async setRepairNotes(
+    actor: Actor,
+    id: string,
+    repairNotes: string,
+  ): Promise<WorkOrderDetail> {
+    forbidUnless(canViewWorkOrders(actor));
+    const order = await this.find(id, { lock: true });
+    forbidUnless(canEditRepairNotes(actor, order));
+    await this.database.tx
+      .update(workOrders)
+      .set({ repairNotes: repairNotes || null })
+      .where(eq(workOrders.id, id));
+    await this.record(actor, id, 'work_order.repair_notes_updated', {
+      from: order.repairNotes,
+      to: repairNotes || null,
+    });
+    return this.detail(actor, id);
+  }
+
+  private async addHistory(
+    actor: Actor,
+    workOrderId: string,
+    fromStatus: WorkOrderStatus | null,
+    toStatus: WorkOrderStatus,
+    reason?: string,
+  ) {
+    await this.database.tx.insert(statusHistory).values({
+      shopId: this.database.shopId,
+      workOrderId,
+      fromStatus,
+      toStatus,
+      changedByUserId: actor.userId,
+      reason: reason || null,
+    });
+  }
+
+  record(
+    actor: Actor,
+    workOrderId: string,
+    action: string,
+    details: Record<string, unknown>,
+  ) {
+    return this.auditLogs.record({
+      actorUserId: actor.userId,
+      action,
+      entityType: 'work_order',
+      entityId: workOrderId,
+      details,
+    });
+  }
+}

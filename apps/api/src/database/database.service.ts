@@ -27,6 +27,8 @@ export class DatabaseService implements OnModuleDestroy {
   // never see each other's transaction. A field on this singleton would be shared.
   private readonly current = new AsyncLocalStorage<OpenTransaction>();
 
+  private roleChecked = false;
+
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {
     this.db = drizzle({ client: pool });
   }
@@ -64,6 +66,8 @@ export class DatabaseService implements OnModuleDestroy {
     // Drizzle runs BEGIN, this callback, then COMMIT, or ROLLBACK if it throws, on one
     // connection from the pool, and releases that connection afterwards.
     return this.db.transaction(async (tx) => {
+      await this.refuseUnsafeRole(tx);
+
       // The `true` argument is what SET LOCAL does: Postgres drops the value when the
       // transaction ends, so it cannot follow the connection back into the pool.
       // set_config rather than SET because SET cannot take a bound parameter. The
@@ -88,13 +92,51 @@ export class DatabaseService implements OnModuleDestroy {
     });
   }
 
+  // RLS does nothing for a superuser or a role with BYPASSRLS, such as one made in the
+  // Neon Console. Every Shop would then see every other, with no error anywhere. So a
+  // wrong DATABASE_URL stops all Shop work instead (ADR-0001).
+  private async refuseUnsafeRole(tx: ShopTx): Promise<void> {
+    if (this.roleChecked) return;
+    const { rows } = await tx.execute<{ unsafe: boolean }>(
+      sql`SELECT rolsuper OR rolbypassrls AS unsafe
+            FROM pg_roles WHERE rolname = current_user`,
+    );
+    if (rows[0]?.unsafe !== false) {
+      throw new Error(
+        'DATABASE_URL must use a role without SUPERUSER or BYPASSRLS (app_tenant)',
+      );
+    }
+    this.roleChecked = true;
+  }
+
+  /**
+   * The one lookup that crosses Shops: login and invite links start from a slug. The
+   * database function behind it returns an id and nothing else.
+   */
+  async shopIdForSlug(slug: string): Promise<string | null> {
+    const { rows } = await this.pool.query<{ id: string | null }>(
+      'SELECT shop_id_for_slug($1) AS id',
+      [slug],
+    );
+    return rows[0]?.id ?? null;
+  }
+
   /** The open transaction. Throws outside `runInShopTransaction`. */
   get tx(): ShopTx {
+    return this.openTransaction().tx;
+  }
+
+  /** The Shop of the open transaction. Rows written through `tx` must carry it. */
+  get shopId(): string {
+    return this.openTransaction().shopId;
+  }
+
+  private openTransaction(): OpenTransaction {
     const transaction = this.current.getStore();
     if (!transaction?.open) {
       throw new Error('No Shop transaction is open here');
     }
-    return transaction.tx;
+    return transaction;
   }
 
   onModuleDestroy() {

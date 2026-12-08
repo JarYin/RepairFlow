@@ -4,7 +4,9 @@
 
 ## รันในเครื่อง
 
-`pnpm stack:up` เปิด API (พอร์ต 4000) กับ Web (พอร์ต 3000) ในพื้นหลังและคืนค่าเมื่อ `http://localhost:3000/api/health` ตอบต่อเนื่อง โดยจะปิด process ที่ถือพอร์ตสองพอร์ตนี้อยู่ก่อน ส่วน `pnpm stack:down` ปิดทั้งคู่ log อยู่ที่ `.stack/` API รันโดยไม่มี `--watch` จึงต้องสั่ง `stack:up` ใหม่หลังแก้โค้ด และทดสอบบน Windows เท่านั้น ตัวแปรที่ตั้งตอนรัน `stack:up` ส่งต่อถึงทั้งสองแอป เช่น `SPIKE_ENABLED=true SPIKE_SECRET=x pnpm stack:up` ถ้าต้องใช้ฐานข้อมูลให้รัน `pnpm db:up` และ `pnpm db:migrate` ก่อน
+`pnpm stack:up` เปิด API (พอร์ต 4000) กับ Web (พอร์ต 3000) ในพื้นหลังและคืนค่าเมื่อ `http://localhost:3000/api/health` ตอบต่อเนื่อง โดยจะปิด process ที่ถือพอร์ตสองพอร์ตนี้อยู่ก่อน ส่วน `pnpm stack:down` ปิดทั้งคู่ log อยู่ที่ `.stack/` API รันโดยไม่มี `--watch` จึงต้องสั่ง `stack:up` ใหม่หลังแก้โค้ด และทดสอบบน Windows เท่านั้น ตัวแปรที่ตั้งตอนรัน `stack:up` ส่งต่อถึงทั้งสองแอป เช่น `SPIKE_ENABLED=true SPIKE_SECRET=x pnpm stack:up` ต้องรัน `pnpm db:up` และ `pnpm db:migrate` ก่อน ส่วน `DATABASE_URL`, `JWT_SECRET` และ `WEB_ORIGIN` ที่ `stack:up` ใส่ให้เป็นค่าสำหรับในเครื่องเท่านั้น ถ้ารันด้วย `pnpm dev` ต้องตั้งเอง ดู [`.env.example`](.env.example)
+
+รูปภาพในเครื่องและใน CI เก็บในโฟลเดอร์ชั่วคราวของระบบ จึงไม่ต้องมี Blob token
 
 ## Deploy
 
@@ -25,7 +27,14 @@
 
 Service, การ route, framework, คำสั่ง install และ build อยู่ใน [`vercel.json`](vercel.json) ที่ root: `/api/*` ไปที่ service `api` ส่วนทุกพาธอื่นไปที่ `web` ทั้งสองอยู่บนโดเมนเดียวกัน ไม่มี binding เพราะ service ไม่เรียกกันฝั่งเซิร์ฟเวอร์ ส่วนรุ่น Node อยู่ใน `engines` ของ `package.json` ไฟล์ `vercel.json` ปิด deployment จาก Git ไว้แล้วเผื่อมีการเชื่อม repo ภายหลัง จึงไม่มีทั้ง auto-deploy และ Preview Deployment จากการ push
 
-Environment variable ของ Vercel เป็นของโปรเจกต์ ทั้งสอง service จึงเห็นชุดเดียวกัน (เช่น `DATABASE_URL`)
+Environment variable ของ Vercel เป็นของโปรเจกต์ ทั้งสอง service จึงเห็นชุดเดียวกัน ตั้งใน Production เท่านั้น:
+
+| ชื่อ | ค่า | ถ้าไม่ตั้ง |
+|---|---|---|
+| `DATABASE_URL` | pooler ของ Neon ด้วย `app_tenant` เท่านั้น ดู[ฐานข้อมูลบน Neon](#ฐานข้อมูลบน-neon) | API ไม่สตาร์ต ถ้าใส่ role ที่มี `BYPASSRLS` เช่น `neondb_owner` API จะปฏิเสธการทำงานกับข้อมูลร้านทุกคำขอ |
+| `JWT_SECRET` | สุ่มอย่างน้อย 32 ตัว เช่น `openssl rand -base64 48` | API ไม่สตาร์ต |
+| `WEB_ORIGIN` | โดเมน production เช่น `https://<project>.vercel.app` | API ไม่สตาร์ต ถ้าผิด คำขอที่แก้ข้อมูลถูกปฏิเสธด้วย `BAD_ORIGIN` |
+| `BLOB_STORE_ID` หรือ `BLOB_READ_WRITE_TOKEN` | Blob store แบบ private ที่ผูกกับโปรเจกต์ (Vercel ใส่ `BLOB_STORE_ID` ให้เองตอนผูก) | อัปโหลดรูปไม่ได้ ส่วนอื่นทำงานปกติ |
 
 ### GitHub Environment `production`
 
@@ -80,6 +89,16 @@ SMOKE_BASE_URL=https://<web>.vercel.app pnpm test:smoke
 - **ใช้ connection แบบตรงเท่านั้น** pooler ของ Neon ใช้โหมด transaction ซึ่งไม่เหมาะกับเครื่องมือ migrate
 
 ลองรันสคริปต์กับ Postgres ในเครื่องได้ (ต้องเปิด `pnpm db:up` ก่อน): `MIGRATION_DATABASE_URL=postgres://postgres@127.0.0.1:5432/repairflow pnpm --filter api db:migrate:production` เทสต์ของสคริปต์อยู่ที่ [`migrate-production.integration-spec.ts`](apps/api/test/migrate-production.integration-spec.ts) และรันใน CI ทุก PR
+
+## กู้บัญชี Owner
+
+ใช้เมื่อ Owner ลืมรหัสผ่านและทำ recovery codes หาย ตรวจให้แน่ใจก่อนว่าคนที่ขอเป็นเจ้าของร้านจริง
+
+```bash
+MIGRATION_DATABASE_URL=... node apps/api/scripts/recover-owner.mjs <shop-slug> <login-id>
+```
+
+สคริปต์พิมพ์ path ของลิงก์ reset ที่ใช้ได้ครั้งเดียวภายใน 24 ชั่วโมง ต่อท้ายโดเมนของ Web แล้วส่งให้ Owner และบันทึก Audit Log ของร้านด้วย `user.recovered_by_operator` ต้องใช้ role ที่มี `BYPASSRLS`
 
 ## Rollback ด้วยมือ
 

@@ -7,7 +7,7 @@
 // Environment variables set when you run `stack:up` reach the API and the Web, so
 // `SPIKE_ENABLED=true SPIKE_SECRET=x pnpm stack:up` turns the spike routes on.
 // Logs go to .stack/api.log and .stack/web.log, which is where to look when start-up
-// fails. Needs Postgres only when the API code you run uses it: `pnpm db:up` first.
+// fails. Run `pnpm db:up` and `pnpm db:migrate` first.
 //
 // Each server is started with `node` on its own entry file, not through pnpm or a
 // shell. A wrapper process can end while its server keeps running, which leaves a pid
@@ -51,6 +51,16 @@ const services = [
 const HEALTH_URL = 'http://localhost:3000/api/health';
 const READY_TIMEOUT_MS = 120_000;
 const STABLE_FOR_MS = 4_000;
+
+// What the API needs, for local work only. A value already in the environment wins.
+const LOCAL_ENV = {
+  DATABASE_URL: 'postgres://app_tenant@127.0.0.1:5432/repairflow',
+  JWT_SECRET: 'local-development-secret-not-for-production',
+  WEB_ORIGIN: 'http://localhost:3000',
+  // The tests sign up many Shops into this same local database.
+  SIGNUP_LIMIT_PER_IP: '100000',
+  SIGNUP_LIMIT_PER_DAY: '100000',
+};
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -123,6 +133,7 @@ function supervise(name, logFlags) {
     cwd,
     windowsHide: true,
     stdio: ['ignore', log, log],
+    env: { ...LOCAL_ENV, ...process.env },
   });
   server.on('exit', (code) => process.exit(code ?? 1));
 }
