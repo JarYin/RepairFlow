@@ -146,6 +146,78 @@ export class StockLedgerService {
     return short;
   }
 
+  /**
+   * Gives up all that a Work Order holds or waits for: its queued Part Requests are
+   * cancelled, then what it has not issued is released. What was issued stays so.
+   *
+   * The caller holds the Work Order's lock, so nothing new is reserved for it
+   * meanwhile.
+   */
+  async release(workOrderId: string, actorUserId: string): Promise<void> {
+    const ofRequests = eq(partRequests.workOrderId, workOrderId);
+    const ofReservations = eq(reservations.workOrderId, workOrderId);
+    // Only to learn which Parts to lock. A RECEIPT may be allocating to this Work
+    // Order right now, but only a Part it has queued for, so none is missed.
+    const wanted = await this.database.tx
+      .select({ partId: partRequests.partId })
+      .from(partRequests)
+      .where(ofRequests)
+      .union(
+        this.database.tx
+          .select({ partId: reservations.partId })
+          .from(reservations)
+          .where(ofReservations),
+      );
+    await this.lockLevels(wanted.map((row) => row.partId));
+
+    // Read under the lock, so what such a RECEIPT allocated is here too.
+    const held = await this.database.tx
+      .select()
+      .from(reservations)
+      .where(ofReservations)
+      .orderBy(asc(reservations.partId), asc(reservations.id))
+      .for('no key update');
+    // Before any RELEASE, which would otherwise hand the stock straight back.
+    await this.database.tx
+      .update(partRequests)
+      .set({ status: 'CANCELLED' })
+      .where(and(ofRequests, eq(partRequests.status, 'QUEUED')));
+
+    for (const reservation of held) {
+      const { id, partId, issuedQuantity, releasedQuantity } = reservation;
+      const quantity = reservation.quantity - issuedQuantity - releasedQuantity;
+      if (quantity === 0) continue;
+      await this.database.tx
+        .update(reservations)
+        .set({ releasedQuantity: releasedQuantity + quantity })
+        .where(eq(reservations.id, id));
+      await this.move({
+        type: 'RELEASE',
+        partId,
+        from: 'RESERVED',
+        to: 'AVAILABLE',
+        quantity,
+        workOrderId,
+        reservationId: id,
+        actorUserId,
+      });
+    }
+  }
+
+  async hasQueuedRequest(workOrderId: string): Promise<boolean> {
+    const rows = await this.database.tx
+      .select({ id: partRequests.id })
+      .from(partRequests)
+      .where(
+        and(
+          eq(partRequests.workOrderId, workOrderId),
+          eq(partRequests.status, 'QUEUED'),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
+
   private async enqueue(demand: Demand): Promise<void> {
     const { actorUserId: _, ...request } = demand;
     // The level is locked, so no one else is taking a place in this Part's queue.

@@ -157,8 +157,13 @@ export function WorkOrderView({
         </dl>
       </Card>
 
-      {order.allowed.statuses.length > 0 && (
+      {(order.allowed.statuses.length > 0 || order.waitingForParts) && (
         <Card title="เปลี่ยนสถานะ">
+          {order.waitingForParts && (
+            <p className="text-sm text-neutral-500">
+              ซ่อมต่อไม่ได้เพราะรออะไหล่ ยังมี Part Request ค้างในคิว
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {forward.map((to) => (
               <Button
