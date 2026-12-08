@@ -206,6 +206,16 @@ export class WorkOrdersService {
     return order;
   }
 
+  /** The number of each of these Work Orders, by id. */
+  async numbers(ids: string[]): Promise<Map<string, number>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.database.tx
+      .select({ id: workOrders.id, number: workOrders.number })
+      .from(workOrders)
+      .where(inArray(workOrders.id, ids));
+    return new Map(rows.map((row) => [row.id, row.number]));
+  }
+
   async detail(actor: Actor, id: string): Promise<WorkOrderDetail> {
     forbidUnless(canViewWorkOrders(actor));
     const [row] = await this.database.tx

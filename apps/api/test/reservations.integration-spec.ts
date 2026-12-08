@@ -21,8 +21,10 @@ import {
   type Browser,
   createApp,
   expectStockToBalance,
+  holdOpen,
   signUpShop,
   type TestShop,
+  untilStockIsAwaited,
 } from './support.js';
 
 // No route reserves until Approval (Sprint 4), so these call the inventory service.

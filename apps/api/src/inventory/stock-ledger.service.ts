@@ -57,7 +57,8 @@ export interface StockMismatch extends Record<string, unknown> {
 
 const partNotFound = () => apiError(404, 'NOT_FOUND', 'ไม่พบ Part');
 
-const queuedFor = (partId: string) =>
+/** The queue of one Part. */
+export const queuedFor = (partId: string) =>
   and(eq(partRequests.partId, partId), eq(partRequests.status, 'QUEUED'));
 
 // WORK_ORDER and EXTERNAL have no level of their own.
