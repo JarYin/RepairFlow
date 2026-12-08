@@ -64,7 +64,7 @@ Approval มาใน Sprint 4 ดังนั้นบน production ยัง�
 | [01](issues/01-parts-and-schema.md) | Schema, รายการ Part และหน้ายอด | - | `ready-for-human` |
 | [02](issues/02-receipt-and-movements.md) | `RECEIPT`, Stock Movement และการตรวจยอด | 01 | `ready-for-human` |
 | [03](issues/03-idempotency-key.md) | `Idempotency-Key` | 02 | `ready-for-human` |
-| [04](issues/04-notifications.md) | โมดูล `notifications` | 01 | `ready-for-agent` |
+| [04](issues/04-notifications.md) | โมดูล `notifications` | 01 | `ready-for-human` |
 | [05](issues/05-reservation-and-queue.md) | Reservation, Part Request และการจัดสรรคิว | 02, 04 | `ready-for-human` |
 | [06](issues/06-queue-screen.md) | หน้าคิวและการจัดลำดับ | 05 | `ready-for-agent` |
 | [07](issues/07-issue.md) | Issue และการจัดการ deadlock | 03, 05 | `ready-for-human` |
