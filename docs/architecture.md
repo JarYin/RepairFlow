@@ -167,7 +167,8 @@ stateDiagram-v2
     DELIVERED --> [*]
 ```
 
-- การยกเลิกต้องระบุเหตุผล และคืน Reservation ที่ยังไม่ถูกเบิกกลับเป็น Available
+- การยกเลิกต้องระบุเหตุผล
+- การยกเลิกและการเปลี่ยนเป็น COMPLETED คืน Reservation ที่ยังไม่ถูกเบิกกลับเป็น Available และยกเลิก Part Request ที่ค้าง
 - ทุกการเปลี่ยนสถานะเขียน Status History และ Audit Log ใน transaction เดียวกัน
 
 ## Quotation และ Approval
@@ -197,7 +198,7 @@ stateDiagram-v2
 |---|---|---|
 | `RECEIPT` | ภายนอก → Available หรือ Quarantine | จัดสรรให้ Part Request ตามคิวใน transaction เดียวกัน |
 | `RESERVE` | Available → Reserved | ตอนเกิด Approval |
-| `RELEASE` | Reserved → Available | ตอนยกเลิกงาน |
+| `RELEASE` | Reserved → Available | ตอนยกเลิกงาน หรือเปลี่ยนเป็น COMPLETED |
 | `ISSUE` | Reserved → งาน | บันทึกต้นทุนต่อหน่วย |
 | `RETURN_UNUSED` | งาน → Available | คืนของที่ไม่ได้ใช้ |
 | `MARK_DEFECTIVE` | Available หรืองาน → Quarantine | ต้องระบุ `STORE_DAMAGE`, `REPAIR_DAMAGE` หรือ `DOA` |
@@ -213,12 +214,20 @@ stateDiagram-v2
 ตัวอย่างการจอง:
 
 ```sql
-UPDATE stock_levels
-SET available = available - :qty, reserved = reserved + :qty
-WHERE shop_id = :shopId AND part_id = :partId AND available >= :qty;
+WITH level AS (
+  SELECT shop_id, part_id, LEAST(available, :qty) AS taken
+  FROM stock_levels
+  WHERE shop_id = :shopId AND part_id = :partId
+  FOR UPDATE
+)
+UPDATE stock_levels s
+SET available = s.available - level.taken, reserved = s.reserved + level.taken
+FROM level
+WHERE s.shop_id = level.shop_id AND s.part_id = level.part_id
+RETURNING level.taken;
 ```
 
-- ถ้าไม่มีแถวถูกแก้ แปลว่าของไม่พอ และให้ส่วนที่ขาดเข้าคิว Part Request
+- จองเท่าที่มี ถ้า `taken` น้อยกว่าที่ขอ ให้ส่วนที่ขาดเข้าคิว Part Request
 - Issue ตัดจากยอดจองของ Work Order นั้นเท่านั้น งานอื่นจึงแย่งไม่ได้
 - คิวจัดสรรตามลำดับก่อนหลัง และ Owner ปรับลำดับได้
 

@@ -43,9 +43,7 @@
 |     [Mark defective...]{O T}
 |        Reason * (REPAIR_DAMAGE / DOA)   Note * [_______]
 |        [ ] Need replacement  [ไม่ระบุ: ผู้สั่ง RESERVE]
-|     [ยังไม่ตัดสิน Q7] AC-16: แถว Battery เป็นแบบจองบางส่วน อีกคำตอบคือเข้าคิวทั้ง 3
-|     [ยังไม่ตัดสิน Q4] AC-20: ครบแล้วเปลี่ยนเองหรือกดปุ่ม และต้องครบทุกรายการหรือไม่
-|     [ยังไม่ตัดสิน Q9] AC-27, AC-34: Reserved ที่เหลือตอน COMPLETED และ Part Request ที่ค้างตอนยกเลิก
+|     Waiting for parts: [-> IN_PROGRESS]{O T} shown only when no Part Request is queued
 |
 |  E. Customer contact (after COMPLETED)
 |     Customer has User    -> Notification sent 2026-11-15 10:20
@@ -78,7 +76,7 @@
 | RECEIVED | เริ่มตรวจ, ยกเลิก | ยกเลิก | เริ่มตรวจ |
 | DIAGNOSING | บันทึกผล, ส่ง Quotation, ยกเลิก | ส่ง Quotation, ยกเลิก | บันทึกผล |
 | WAITING_FOR_APPROVAL | ออกฉบับใหม่, บันทึกแทน, ยกเลิก | ออกฉบับใหม่, บันทึกแทน, ยกเลิก | ไม่มี |
-| WAITING_FOR_PARTS | เริ่มซ่อมต่อ `[ยังไม่ตัดสิน Q4]`, ยกเลิก | ยกเลิก | เริ่มซ่อมต่อ `[ยังไม่ตัดสิน Q4]` |
+| WAITING_FOR_PARTS | เริ่มซ่อมต่อเมื่อไม่มี Part Request ค้าง, ยกเลิก | ยกเลิก | เริ่มซ่อมต่อเมื่อไม่มี Part Request ค้าง |
 | IN_PROGRESS | บันทึกผล, COMPLETED, WAITING_FOR_PARTS, Issue, คืน Part, Part เสีย, Quotation เพิ่มเติม, ยกเลิก | Quotation เพิ่มเติม, ยกเลิก | บันทึกผล, COMPLETED, WAITING_FOR_PARTS, Issue, คืน Part, Part เสีย |
 | COMPLETED | Payment, DELIVERED เมื่อไม่มียอดค้าง | Payment, DELIVERED เมื่อไม่มียอดค้าง | ไม่มี |
 | CANCELLED | คืน Device `[ยังไม่ตัดสิน Q1]` | คืน Device `[ยังไม่ตัดสิน Q1]` | ไม่มี |
@@ -129,13 +127,8 @@ AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-08, AC-09, AC-10, AC-11, AC-12, AC-
 | คำถาม | AC | สิ่งที่ขึ้นกับคำตอบ |
 |---|---|---|
 | [ยังไม่ตัดสิน Q1] | AC-30, AC-35 | ปุ่มคืน Device ของ CANCELLED ที่ยังมี Outstanding Balance |
-| [ยังไม่ตัดสิน Q4] | AC-20 | มีปุ่มเริ่มซ่อมต่อหรือไม่ และจัดสรรบางรายการแล้วเปลี่ยนสถานะได้หรือไม่ |
 | [ยังไม่ตัดสิน Q5] | AC-18, AC-26, AC-30 | สูตร Outstanding Balance และสถานะหลังปฏิเสธ Quotation เพิ่มเติม |
 | [ยังไม่ตัดสิน Q6] | AC-27 | ส่วน E ต้องแสดง Task ให้ Customer ที่มี User ด้วยหรือไม่ |
-| [ยังไม่ตัดสิน Q7] | AC-16 | ค่าในคอลัมน์ Reserved และ Part Request เมื่อของไม่พอ |
-| [ยังไม่ตัดสิน Q9] | AC-27, AC-34 | สิ่งที่แสดงกับ Reserved ที่เหลือตอน COMPLETED และ Part Request ที่ค้างตอนยกเลิก |
-
-ค่าในตัวอย่างของส่วน D เป็นเพียงภาพหนึ่งในหลายคำตอบ ไม่ได้แปลว่าเลือกแบบนั้นแล้ว
 
 ## เรื่องที่เอกสารยังไม่ได้กำหนด
 

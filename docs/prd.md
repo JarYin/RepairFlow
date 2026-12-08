@@ -144,14 +144,14 @@ RepairFlow ออกแบบสำหรับร้านซ่อมอุป
 - **AC-13** Customer ที่มี User ตอบ Quotation ของตนเองใน Customer Portal ได้ ส่วน Staff-recorded Approval ต้องระบุช่องทางและผู้บันทึก
 - **AC-14** Approval เป็น transaction เดียวตาม[ขั้นตอนใน architecture.md](architecture.md#quotation-และ-approval) ถ้าล้มเหลวกลางทาง Quotation, Reservation, สถานะ Work Order, Audit Log และ Notification ต้องไม่เปลี่ยน
 - **AC-15** ถ้า Available พอทุกรายการ Part ทั้งหมดถูกจองและ Work Order เป็น IN_PROGRESS
-- **AC-16** ถ้า Available ไม่พอ ส่วนที่ขาดเกิด Part Request และ Work Order เป็น WAITING_FOR_PARTS ([Q7](#คำถามที่-acceptance-criteria-ยังตอบไม่ได้))
+- **AC-16** ถ้า Available ไม่พอ ให้จองเท่าที่มี ส่วนที่ขาดเกิด Part Request และ Work Order เป็น WAITING_FOR_PARTS
 - **AC-17** Approval ซ้ำ และ Approval ของ Quotation ที่หมดอายุ ไม่สำเร็จและไม่เปลี่ยนข้อมูลใด
 - **AC-18** การปฏิเสธถูกบันทึกในประวัติการตัดสินใจ ไม่เกิด Reservation และ Work Order กลับไป DIAGNOSING ใน transaction เดียวกับที่บันทึกการปฏิเสธ เพื่อเสนอราคาใหม่ ส่วนการปฏิเสธ Quotation เพิ่มเติมยังติด [Q5](#คำถามที่-acceptance-criteria-ยังตอบไม่ได้)
 
 ### WAITING_FOR_PARTS
 
 - **AC-19** `RECEIPT` จัดสรร Part ให้ Part Request ตามลำดับก่อนหลังใน transaction เดียวกัน และเกิด Notification โดย Owner ปรับลำดับได้
-- **AC-20** WAITING_FOR_PARTS เปลี่ยนเป็น IN_PROGRESS ได้เมื่อ Part ครบ ([Q4](#คำถามที่-acceptance-criteria-ยังตอบไม่ได้))
+- **AC-20** เมื่องานไม่มี Part Request ที่รอคิวแล้ว Owner หรือ Technician ที่รับมอบหมายกดเปลี่ยน WAITING_FOR_PARTS เป็น IN_PROGRESS ระบบไม่เปลี่ยนเอง
 
 ### IN_PROGRESS
 
@@ -177,7 +177,7 @@ RepairFlow ออกแบบสำหรับร้านซ่อมอุป
 ### CANCELLED
 
 - **AC-33** Owner และ Receptionist ยกเลิกได้จาก RECEIVED, DIAGNOSING, WAITING_FOR_APPROVAL, WAITING_FOR_PARTS และ IN_PROGRESS โดยต้องระบุเหตุผล ส่วน Technician ยกเลิกไม่ได้ และ COMPLETED กับ DELIVERED ยกเลิกไม่ได้
-- **AC-34** การยกเลิกคืน Reservation ที่ยังไม่ถูกเบิกกลับเป็น Available ด้วย `RELEASE`
+- **AC-34** การยกเลิกคืน Reservation ที่ยังไม่ถูกเบิกกลับเป็น Available ด้วย `RELEASE` และยกเลิก Part Request ที่ค้างใน transaction เดียวกัน การเปลี่ยนเป็น COMPLETED ทำแบบเดียวกัน
 - **AC-35** CANCELLED ยังไม่จบงาน ต้องเปลี่ยนเป็น DELIVERED เมื่อคืน Device ([Q1](#คำถามที่-acceptance-criteria-ยังตอบไม่ได้))
 
 ### ทั้ง Workflow
@@ -240,11 +240,11 @@ RepairFlow ออกแบบสำหรับร้านซ่อมอุป
 | Q1 | CANCELLED เปลี่ยนเป็น DELIVERED ได้หรือไม่ถ้ายังมี Outstanding Balance เช่น Quotation ได้รับ Approval แล้วยกเลิกก่อนจ่าย แผนภาพไม่มีเงื่อนไขยอดค้างที่เส้นนี้ แต่กฎใน GLOSSARY และ architecture ห้าม Delivered ทุกกรณี | AC-30, AC-35 |
 | Q2 | ปิดแล้ว 1 พ.ย. 2569: Owner และ Receptionist เปลี่ยนเป็น DELIVERED, ยกเลิก Work Order และมอบหมาย Technician | AC-09, AC-31, AC-33, AC-36 |
 | Q3 | ปิดแล้ว 1 พ.ย. 2569: การส่ง Quotation เปลี่ยน Work Order เป็น WAITING_FOR_APPROVAL ในตัว | AC-11 |
-| Q4 | WAITING_FOR_PARTS เปลี่ยนเป็น IN_PROGRESS อัตโนมัติเมื่อจัดสรรครบหรือให้คนกด และต้องจัดสรรครบทุกรายการหรือไม่ | AC-20 |
+| Q4 | ปิดแล้ว 8 ธ.ค. 2569: ให้คนกด และกดได้เมื่องานไม่มี Part Request ที่รอคิว | AC-20 |
 | Q5 | Quotation เพิ่มเติมระหว่าง IN_PROGRESS บวกกับฉบับเดิมใน Outstanding Balance หรือไม่ และถ้าถูกปฏิเสธ Work Order ต้องกลับ DIAGNOSING เหมือนฉบับแรกหรือไม่ ทั้งที่มี Approval และ Part ที่เบิกแล้ว | AC-18, AC-26, AC-30 |
 | Q6 | Customer ที่มี User แต่ยังไม่รับทราบเหตุการณ์ต้องเกิด Customer Contact Task หรือไม่ GLOSSARY ระบุว่าต้องเกิด แต่ architecture ระบุเฉพาะ Customer ที่ไม่มีบัญชี และไม่มี scheduler ให้ตรวจ | AC-27 |
-| Q7 | ถ้าต้องการ 3 ชิ้นแต่ Available เหลือ 2 จะจอง 2 แล้วขอเพิ่ม 1 หรือเข้าคิวทั้ง 3 ตัวอย่าง SQL ที่ใช้ `available >= :qty` ทำแบบหลัง แต่ข้อความระบุว่าส่วนที่ขาดเข้าคิว | AC-16 |
+| Q7 | ปิดแล้ว 8 ธ.ค. 2569: จองเท่าที่มี และเฉพาะส่วนที่ขาดเข้าคิว | AC-16 |
 | Q8 | ปิดแล้ว 1 พ.ย. 2569: เจ้าของโปรเจกต์ให้เหตุผลไว้ใน[ฟีเจอร์ที่เลือกไม่ทำ](#ฟีเจอร์ที่เลือกไม่ทำ) | ฟีเจอร์ที่เลือกไม่ทำ |
-| Q9 | Reserved ที่ยังไม่ถูกเบิกตอน COMPLETED และ Part Request ที่ค้างตอนยกเลิกต้องทำอย่างไร `RELEASE` ระบุเฉพาะตอนยกเลิกงาน และการยกเลิกระบุเฉพาะ Reservation | AC-27, AC-34 |
+| Q9 | ปิดแล้ว 8 ธ.ค. 2569: ทั้งตอนยกเลิกและ COMPLETED ให้ `RELEASE` ยอดที่ยังไม่เบิก และยกเลิก Part Request ที่ค้าง | AC-27, AC-34 |
 | Q10 | ปิดแล้ว 1 พ.ย. 2569: WAITING_FOR_APPROVAL เปลี่ยนเป็น DIAGNOSING ใน transaction เดียวกับที่บันทึกการปฏิเสธ เหมือน Approval | AC-18 |
 | Q11 | ปิดแล้ว 1 พ.ย. 2569: `RETURN_UNUSED` เป็นของ Owner และ Technician ที่รับมอบหมาย ส่วน `INSPECT_PASS`, `INSPECT_FAIL`, `VENDOR_SEND`, `VENDOR_RESOLVE` และ `MARK_DEFECTIVE` ของ Part ที่ไม่ผูกกับ Work Order เป็นของ Owner เท่านั้น | AC-23 |
