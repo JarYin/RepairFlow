@@ -157,3 +157,20 @@ export const stockMovementPageSchema = z.object({
   pageSize: z.number().int(),
 });
 export type StockMovementPage = z.infer<typeof stockMovementPageSchema>;
+
+/** A Part Request still waiting for stock, as the queue shows it. */
+export const queuedPartRequestSchema = z.object({
+  id: z.uuid(),
+  part: z.object({ id: z.uuid(), name: z.string() }),
+  workOrder: z.object({ id: z.uuid(), number: z.number().int() }),
+  /** What is still missing, not what was first asked for. */
+  quantity: z.number().int(),
+  requestedAt: z.iso.datetime(),
+});
+export type QueuedPartRequest = z.infer<typeof queuedPartRequestSchema>;
+
+/** One place towards the head of its Part's queue, or one away from it. */
+export const moveInQueueRequestSchema = z.object({
+  direction: z.enum(['UP', 'DOWN']),
+});
+export type MoveInQueueRequest = z.infer<typeof moveInQueueRequestSchema>;

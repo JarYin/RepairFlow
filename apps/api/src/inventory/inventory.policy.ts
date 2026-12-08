@@ -9,3 +9,5 @@ export const canActOnStock = (role: UserRole) => role === 'OWNER';
 // Not in that table: the Sprint 3 spec keeps cost and history to the Owner.
 export const canViewStockMovements = (role: UserRole) => role === 'OWNER';
 export const canSeeCost = (role: UserRole) => role === 'OWNER';
+export const canViewPartQueue = (role: UserRole) => role === 'OWNER';
+export const canReorderPartQueue = (role: UserRole) => role === 'OWNER';

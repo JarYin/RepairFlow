@@ -59,6 +59,9 @@ export const partRequests = pgTable('part_requests', {
   /** Lowest first, counted for each Part on its own. */
   queuePosition: bigint('queue_position', { mode: 'number' }).notNull(),
   status: partRequestStatus('status').default('QUEUED').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .defaultNow()
+    .notNull(),
 });
 
 export const reservations = pgTable('reservations', {
