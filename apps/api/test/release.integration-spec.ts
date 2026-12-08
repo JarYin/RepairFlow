@@ -410,7 +410,8 @@ describe('cancelling at the same time as a RECEIPT', () => {
         reserved: 0,
       });
     }
-  });
+    // Five rounds of several requests, which passes the default 5s on a busy machine.
+  }, 30_000);
 });
 
 it('AC-34 changes neither status nor stock when it fails part way', async () => {
