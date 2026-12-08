@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { movementQuantitySchema } from './inventory.js';
+import { requiredText } from './common.js';
+import { defectReasonSchema, movementQuantitySchema } from './inventory.js';
 
 const partRefSchema = z.object({ id: z.uuid(), name: z.string() });
 
@@ -39,3 +40,22 @@ export const issuePartsRequestSchema = z.object({
     .max(MAX_ISSUE_LINES),
 });
 export type IssuePartsRequest = z.infer<typeof issuePartsRequestSchema>;
+
+/** Unused pieces of one Reservation, going back to Available. */
+export const returnPartsRequestSchema = z.object({
+  reservationId: z.uuid(),
+  quantity: movementQuantitySchema,
+});
+export type ReturnPartsRequest = z.infer<typeof returnPartsRequestSchema>;
+
+/**
+ * Pieces of one Reservation found defective in the repair, going to Quarantine.
+ * STORE_DAMAGE is for stock that never reached a Work Order.
+ */
+export const markPartsDefectiveRequestSchema = returnPartsRequestSchema.extend({
+  reason: defectReasonSchema.extract(['REPAIR_DAMAGE', 'DOA']),
+  note: requiredText(500),
+  /** Reserves as many again, or queues what is short. Needs no new Approval. */
+  needsReplacement: z.boolean().default(false),
+});
+export type MarkPartsDefectiveRequest = z.infer<typeof markPartsDefectiveRequestSchema>;

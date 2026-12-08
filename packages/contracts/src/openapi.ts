@@ -35,7 +35,12 @@ import {
   updateUserRequestSchema,
   userSchema,
 } from './users.js';
-import { issuePartsRequestSchema, workOrderPartsSchema } from './work-order-parts.js';
+import {
+  issuePartsRequestSchema,
+  markPartsDefectiveRequestSchema,
+  returnPartsRequestSchema,
+  workOrderPartsSchema,
+} from './work-order-parts.js';
 import {
   assignTechnicianRequestSchema,
   changeStatusRequestSchema,
@@ -115,6 +120,8 @@ const ROUTES: [Method, string, Operation][] = [
   ['get', '/api/work-orders/{id}/images/{imageId}', { summary: 'Read a private photo' }],
   ['get', '/api/work-orders/{id}/parts', { summary: 'Reservations and Part Requests of a Work Order', response: workOrderPartsSchema }],
   ['post', '/api/work-orders/{id}/parts/issues', { summary: 'Issue reserved Parts, all lines or none', status: 201, body: issuePartsRequestSchema, response: workOrderPartsSchema, idempotent: true }],
+  ['post', '/api/work-orders/{id}/parts/returns', { summary: 'Return unused issued Parts to Available', status: 201, body: returnPartsRequestSchema, response: workOrderPartsSchema }],
+  ['post', '/api/work-orders/{id}/parts/defects', { summary: 'Quarantine issued Parts found defective, and reserve replacements', status: 201, body: markPartsDefectiveRequestSchema, response: workOrderPartsSchema }],
 ];
 
 export function buildOpenApiDocument(): ReturnType<typeof createDocument> {
