@@ -11,12 +11,11 @@ import {
   signUpShop,
   type TestShop,
 } from './support.js';
+import { ADMIN_URL, APP_TENANT_URL } from './database-urls.js';
 
 // The rules for the real schema (docs/architecture.md, tenancy), checked as app_tenant
 // against rows the API itself wrote. The rules of the transaction itself are in
 // shop-transaction.integration-spec.ts.
-
-const APP_TENANT_URL = 'postgres://app_tenant@127.0.0.1:5432/repairflow';
 
 const SHOP_TABLES = [
   'access_links',
@@ -236,7 +235,7 @@ it.each([
 // A role that skips RLS would make every Shop see every other with no error at all.
 it('does no Shop work when DATABASE_URL is a role that can bypass RLS', async () => {
   const superuser = new Pool({
-    connectionString: 'postgres://postgres@127.0.0.1:5432/repairflow',
+    connectionString: ADMIN_URL,
   });
   const work = vi.fn(() => Promise.resolve());
 

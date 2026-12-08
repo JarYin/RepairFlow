@@ -10,6 +10,7 @@ import {
   signUpShop,
   type TestShop,
 } from './support.js';
+import { APP_TENANT_URL } from './database-urls.js';
 
 // The rules the inventory tables hold on their own (docs/erd.md, Inventory), written
 // to as app_tenant. Whatever the code above gets wrong, these rows cannot exist.
@@ -21,7 +22,7 @@ let partId: string;
 let workOrderId: string;
 let reservationId: string;
 const pool = new Pool({
-  connectionString: 'postgres://app_tenant@127.0.0.1:5432/repairflow',
+  connectionString: APP_TENANT_URL,
 });
 const database = new DatabaseService(pool);
 

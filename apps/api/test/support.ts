@@ -7,6 +7,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { hashPassword } from '../src/users/secrets.js';
+import { ADMIN_URL } from './database-urls.js';
 
 export const ORIGIN = 'http://web.test';
 export const PASSWORD = 'correct horse battery';
@@ -14,7 +15,7 @@ export const PASSWORD = 'correct horse battery';
 /** For arranging what the API has no route for. A superuser, so it skips RLS. */
 export async function adminClient(): Promise<Client> {
   const admin = new Client({
-    connectionString: 'postgres://postgres@127.0.0.1:5432/repairflow',
+    connectionString: ADMIN_URL,
   });
   await admin.connect();
   return admin;

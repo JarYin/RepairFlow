@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 import { adminClient, Browser, createApp, signUpShop } from './support.js';
+import { ADMIN_URL } from './database-urls.js';
 
 const script = fileURLToPath(
   new URL('../scripts/recover-owner.mjs', import.meta.url),
@@ -13,7 +14,7 @@ const run = (...args: string[]) =>
     encoding: 'utf8',
     env: {
       ...process.env,
-      MIGRATION_DATABASE_URL: 'postgres://postgres@127.0.0.1:5432/repairflow',
+      MIGRATION_DATABASE_URL: ADMIN_URL,
     },
   });
 

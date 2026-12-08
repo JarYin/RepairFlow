@@ -3,10 +3,10 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
+import { APP_TENANT_URL } from './database-urls.js';
 
 // Hard-coded to the Postgres in compose.yaml, and never read from the environment, so
 // these tests cannot reach Neon by accident. app_tenant, because a superuser skips RLS.
-const APP_TENANT_URL = 'postgres://app_tenant@127.0.0.1:5432/repairflow';
 const SECRET = 'a-long-random-test-secret';
 
 async function createApp() {
