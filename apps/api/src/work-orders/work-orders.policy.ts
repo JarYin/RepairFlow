@@ -24,6 +24,8 @@ const isRepairer = (actor: Actor, order: Assignable) =>
 // Issuing also needs the Work Order to be IN_PROGRESS, which the service checks apart
 // so that the answer says why.
 export const canIssueParts = isRepairer;
+// RETURN_UNUSED and MARK_DEFECTIVE of an issued Part. The service checks the status.
+export const canTakeBackParts = isRepairer;
 
 export const mayMake = (
   actor: Actor,
