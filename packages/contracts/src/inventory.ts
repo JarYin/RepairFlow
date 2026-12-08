@@ -91,6 +91,41 @@ export const receiveStockRequestSchema = z.object({
 });
 export type ReceiveStockRequest = z.infer<typeof receiveStockRequestSchema>;
 
+/**
+ * The Owner's work on one Part's stock, apart from RECEIPT. Each type says which
+ * levels it moves between, so a request names a level only where there is a choice.
+ */
+export const stockActionRequestSchema = z.discriminatedUnion('type', [
+  // Only for stock on the shelf, so never REPAIR_DAMAGE.
+  z.object({
+    type: z.literal('MARK_DEFECTIVE'),
+    quantity: movementQuantitySchema,
+    defectReason: defectReasonSchema.extract(['STORE_DAMAGE', 'DOA']),
+  }),
+  z.object({
+    type: z.literal('INSPECT_PASS'),
+    quantity: movementQuantitySchema,
+  }),
+  z.object({
+    type: z.literal('INSPECT_FAIL'),
+    quantity: movementQuantitySchema,
+  }),
+  z.object({
+    type: z.literal('SCRAP'),
+    quantity: movementQuantitySchema,
+    from: stockBucketSchema.extract(['QUARANTINE', 'DEFECTIVE']),
+    reason: requiredText(500),
+  }),
+  // The correction after a count: more or fewer on the shelf than recorded.
+  z.object({
+    type: z.literal('COUNT_ADJUST'),
+    quantity: movementQuantitySchema,
+    direction: z.enum(['INCREASE', 'DECREASE']),
+    reason: requiredText(500),
+  }),
+]);
+export type StockActionRequest = z.infer<typeof stockActionRequestSchema>;
+
 export const stockMovementListQuerySchema = z.object({
   partId: z.uuid().optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),

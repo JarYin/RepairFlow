@@ -83,7 +83,13 @@ export function StockMovements() {
                   <td className="p-2 whitespace-nowrap">
                     {dateTime(movement.createdAt)}
                   </td>
-                  <td className="p-2">{movement.type}</td>
+                  <td className="p-2">
+                    {movement.type}
+                    {/* Why it was done, where the movement says. */}
+                    <span className="block text-xs text-neutral-500">
+                      {movement.defectReason ?? movement.reason}
+                    </span>
+                  </td>
                   <td className="p-2 whitespace-nowrap">
                     {BUCKET_LABELS[movement.from]} →{" "}
                     {BUCKET_LABELS[movement.to]}

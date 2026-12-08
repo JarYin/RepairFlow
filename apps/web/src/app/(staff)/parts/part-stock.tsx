@@ -10,6 +10,11 @@ import { useLoad } from "@/lib/use-load";
 import { useMe } from "../staff-shell";
 import { PartForm } from "./part-form";
 import { ReceiptForm } from "./receipt-form";
+import {
+  StockActionForm,
+  StockActionsMenu,
+  type StockActionType,
+} from "./stock-action-form";
 
 const LEVELS: [keyof StockLevels, string][] = [
   ["available", BUCKET_LABELS.AVAILABLE],
@@ -28,7 +33,9 @@ export function PartStock() {
   const { data, error, reload } = useLoad<Part[]>(
     `/api/parts?${new URLSearchParams(q ? { q } : {})}`,
   );
-  const [open, setOpen] = useState<Part | "new" | "receipt">();
+  const [open, setOpen] = useState<
+    Part | "new" | "receipt" | { part: Part; action: StockActionType }
+  >();
 
   const close = () => setOpen(undefined);
   const saved = () => {
@@ -52,7 +59,16 @@ export function PartStock() {
   return (
     <>
       {open === "receipt" && <ReceiptForm onClose={close} onSaved={saved} />}
-      {open && open !== "receipt" && (
+      {typeof open === "object" && "action" in open && (
+        <StockActionForm
+          key={`${open.part.id} ${open.action}`}
+          part={open.part}
+          type={open.action}
+          onClose={close}
+          onSaved={saved}
+        />
+      )}
+      {(open === "new" || (typeof open === "object" && "id" in open)) && (
         <PartForm
           // A new form for each Part, so no typed value carries over.
           key={open === "new" ? "new" : open.id}
@@ -108,14 +124,21 @@ export function PartStock() {
                     </td>
                   ))}
                   {isOwner && (
-                    <td className="p-2 text-right">
-                      <Button
-                        variant="secondary"
-                        aria-label={`แก้ไข ${part.name}`}
-                        onClick={() => setOpen(part)}
-                      >
-                        แก้ไข
-                      </Button>
+                    <td className="p-2">
+                      <div className="flex items-start justify-end gap-2">
+                        <Button
+                          variant="secondary"
+                          className="whitespace-nowrap"
+                          aria-label={`แก้ไข ${part.name}`}
+                          onClick={() => setOpen(part)}
+                        >
+                          แก้ไข
+                        </Button>
+                        <StockActionsMenu
+                          part={part}
+                          onPick={(action) => setOpen({ part, action })}
+                        />
+                      </div>
                     </td>
                   )}
                 </tr>
