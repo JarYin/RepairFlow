@@ -256,7 +256,7 @@ Serial และ lot, หลายคลัง, RMA เต็มรูปแบ�
 | เบิกหลายรายการแล้วเกิด deadlock | ล็อกตามลำดับ ID ที่เรียงแล้ว และ retry เมื่อเจอ `40P01` |
 | คำขอพร้อมกันต่อ Part ชิ้นสุดท้าย | สำเร็จคำขอเดียว |
 
-- ใช้ `Idempotency-Key` กับ Issue, Approval และการบันทึก Payment โดยเก็บ key ใน transaction เดียวกับงานนั้น
+- ใช้ `Idempotency-Key` กับ `RECEIPT`, Issue, Approval และการบันทึก Payment โดยเก็บ key ใน transaction เดียวกับงานนั้น
 - การ Issue หลายรายการสำเร็จหรือล้มเหลวพร้อมกันทั้งใบ
 - มีการตรวจว่ายอดคงเหลือตรงกับผลรวมของ Stock Movement
 
