@@ -10,7 +10,7 @@ import {
   signupResponseSchema,
   useAccessLinkRequestSchema,
 } from './auth.js';
-import { apiErrorSchema } from './common.js';
+import { apiErrorSchema, idempotencyKeySchema } from './common.js';
 import { customerWithDevicesSchema } from './customers.js';
 import { healthResponseSchema } from './health.js';
 import {
@@ -55,19 +55,23 @@ interface Operation {
   body?: z.ZodType;
   response?: z.ZodType;
   query?: z.ZodObject;
+  /** Requires an Idempotency-Key header. */
+  idempotent?: boolean;
 }
 
-function operation(path: string, { summary, status = 200, body, response, query }: Operation) {
+function operation(path: string, details: Operation) {
+  const { summary, status = 200, body, response, query, idempotent } = details;
   const params = [...path.matchAll(/\{(\w+)\}/g)].map((match) => match[1]);
   return {
     summary,
     ...(body && { requestBody: json(body) }),
-    ...((params.length > 0 || query) && {
+    ...((params.length > 0 || query || idempotent) && {
       requestParams: {
         ...(params.length > 0 && {
           path: z.object(Object.fromEntries(params.map((name) => [name, z.uuid()]))),
         }),
         ...(query && { query }),
+        ...(idempotent && { header: z.object({ 'Idempotency-Key': idempotencyKeySchema }) }),
       },
     }),
     responses: {
@@ -97,7 +101,7 @@ const ROUTES: [Method, string, Operation][] = [
   ['get', '/api/parts', { summary: 'Parts with their stock levels', query: partListQuerySchema, response: z.array(partSchema) }],
   ['post', '/api/parts', { summary: 'Add a Part', status: 201, body: createPartRequestSchema, response: partSchema }],
   ['patch', '/api/parts/{id}', { summary: 'Change a Part', body: updatePartRequestSchema, response: partSchema }],
-  ['post', '/api/parts/{id}/receipts', { summary: 'Receive stock of a Part', status: 201, body: receiveStockRequestSchema, response: partSchema }],
+  ['post', '/api/parts/{id}/receipts', { summary: 'Receive stock of a Part', status: 201, body: receiveStockRequestSchema, response: partSchema, idempotent: true }],
   ['get', '/api/stock-movements', { summary: 'Stock Movements, newest first', query: stockMovementListQuerySchema, response: stockMovementPageSchema }],
   ['get', '/api/part-requests', { summary: 'Part Requests waiting for stock, by Part and queue order', response: z.array(queuedPartRequestSchema) }],
   ['post', '/api/part-requests/{id}/move', { summary: "Move a Part Request one place in its Part's queue", status: 204, body: moveInQueueRequestSchema }],

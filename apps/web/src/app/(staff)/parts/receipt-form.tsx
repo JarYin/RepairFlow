@@ -25,6 +25,9 @@ export function ReceiptForm({
   const [partId, setPartId] = useState("");
   const [problem, setProblem] = useState<string>();
   const [saving, setSaving] = useState(false);
+  // One for this filling of the form. Pressing save again, such as after a lost
+  // answer, then cannot receive the stock a second time.
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const cost = parts.data?.find((part) => part.id === partId)?.unitCostSatang;
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -38,7 +41,9 @@ export function ReceiptForm({
     setProblem(undefined);
     setSaving(true);
     try {
-      await api("POST", `/api/parts/${partId}/receipts`, body);
+      await api("POST", `/api/parts/${partId}/receipts`, body, {
+        idempotencyKey,
+      });
       onSaved();
     } catch (failure) {
       setProblem(errorMessage(failure));

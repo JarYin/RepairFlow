@@ -42,19 +42,25 @@ export class Browser {
 
   constructor(private readonly app: INestApplication<App>) {}
 
+  /** A header given as `undefined` is not sent at all. */
   async send(
     method: 'get' | 'post' | 'put' | 'patch',
     path: string,
     body?: object | Buffer,
-    headers: Record<string, string> = {},
+    headers: Record<string, string | undefined> = {},
   ): Promise<Response> {
     const call = request(this.app.getHttpServer())[method](path);
     const defaults: Record<string, string> = {
       origin: ORIGIN,
       cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '),
       'x-csrf-token': this.cookies.get('rf_csrf') ?? '',
+      // A new thing to do each time, as a freshly opened form would be. Routes that
+      // do not take the header ignore it.
+      ...(method === 'post' && { 'idempotency-key': randomUUID() }),
     };
-    call.set({ ...defaults, ...headers });
+    for (const [name, value] of Object.entries({ ...defaults, ...headers })) {
+      if (value !== undefined) call.set(name, value);
+    }
     if (Buffer.isBuffer(body)) {
       // superagent would turn a Buffer into JSON for an unknown type.
       call.serialize((value) => value as never);

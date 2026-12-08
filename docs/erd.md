@@ -523,8 +523,9 @@ erDiagram
     idempotency_keys {
         uuid shop_id PK, FK "ไป shops"
         uuid id PK
-        text operation "Issue, Approval, Payment"
+        text operation "RECEIPT, ISSUE, Approval, Payment"
         text key "UNIQUE (shop_id, operation, key)"
+        text request_hash "ผู้ส่ง ปลายทาง และเนื้อหา"
         int response_status
         jsonb response_body
         timestamptz created_at
@@ -552,6 +553,7 @@ erDiagram
 
 | โมดูล | ตาราง | Sprint |
 |---|---|---|
+| `database` | `idempotency_keys` | 3 |
 | `audit-logs` | `audit_logs`, `platform_audit_logs` | 2, 5 |
 | `notifications` | `notifications`, `customer_contact_tasks` | 3, 4 |
 | `shops` | `shops`, `signup_counters` | 2 |
@@ -565,7 +567,6 @@ erDiagram
 | `billing` | `subscriptions`, `subscription_events` | 5 |
 | `reports` | ไม่มีตารางของตัวเอง อ่านตารางของร้านโดยตรง | 5 |
 | `platform` | `platform_admins`, `platform_sessions`, `platform_refresh_tokens`, view `platform_usage_stats` | 5 |
-| ยังไม่มีเจ้าของ | `idempotency_keys` | 3 |
 
 Inventory มาก่อน Quotation ตาม Roadmap ดังนั้น foreign key ไป `quotation_items` และ `CHECK` เรื่องที่มาของ Reservation ต้องเพิ่มใน migration ของ Sprint 4 ส่วน foreign key ไป `parts` ของ `quotation_items` สร้างพร้อมตารางได้เลย
 

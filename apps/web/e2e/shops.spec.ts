@@ -247,6 +247,20 @@ test("the Owner keeps the Part list and staff read the stock levels", async ({
   await expect(owner.getByLabel("ต้นทุนต่อชิ้น (บาท)")).toHaveValue("1200.50");
   await owner.getByLabel("จำนวน").fill("3");
   await owner.getByLabel("ต้นทุนต่อชิ้น (บาท)").fill("1300");
+  // The answer is lost on the way back, after the API has saved. Pressing save again
+  // sends the same Idempotency-Key, so the stock is not received twice.
+  await owner.route(
+    "**/receipts",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await owner.getByRole("button", { name: "บันทึก" }).click();
+  await expect(owner.getByRole("alert").first()).toHaveText(
+    "ติดต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่",
+  );
   await owner.getByRole("button", { name: "บันทึก" }).click();
   const restocked = owner.getByRole("row", { name: /Screen i14/ });
   await expect(restocked.getByRole("cell").nth(1)).toHaveText("3");
