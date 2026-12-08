@@ -6,6 +6,7 @@ import {
 } from '@repairflow/contracts';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   integer,
   pgEnum,
   pgTable,
@@ -22,6 +23,11 @@ const stockBucket = pgEnum('stock_bucket', values(stockBucketSchema));
 const movementType = pgEnum('movement_type', values(movementTypeSchema));
 const defectReason = pgEnum('defect_reason', values(defectReasonSchema));
 const vendorAction = pgEnum('vendor_action', values(vendorActionSchema));
+const partRequestStatus = pgEnum('part_request_status', [
+  'QUEUED',
+  'FULFILLED',
+  'CANCELLED',
+]);
 
 export const parts = pgTable('parts', {
   shopId: uuid('shop_id').notNull(),
@@ -39,6 +45,33 @@ export const stockLevels = pgTable('stock_levels', {
   quarantine: integer('quarantine').default(0).notNull(),
   defective: integer('defective').default(0).notNull(),
   atVendor: integer('at_vendor').default(0).notNull(),
+});
+
+/** The part of a request that stock could not cover, waiting its turn. */
+export const partRequests = pgTable('part_requests', {
+  shopId: uuid('shop_id').notNull(),
+  id: uuid('id').defaultRandom().notNull(),
+  workOrderId: uuid('work_order_id').notNull(),
+  partId: uuid('part_id').notNull(),
+  replacesMovementId: uuid('replaces_movement_id'),
+  quantity: integer('quantity').notNull(),
+  allocatedQuantity: integer('allocated_quantity').default(0).notNull(),
+  /** Lowest first, counted for each Part on its own. */
+  queuePosition: bigint('queue_position', { mode: 'number' }).notNull(),
+  status: partRequestStatus('status').default('QUEUED').notNull(),
+});
+
+export const reservations = pgTable('reservations', {
+  shopId: uuid('shop_id').notNull(),
+  id: uuid('id').defaultRandom().notNull(),
+  workOrderId: uuid('work_order_id').notNull(),
+  partId: uuid('part_id').notNull(),
+  replacesMovementId: uuid('replaces_movement_id'),
+  partRequestId: uuid('part_request_id'),
+  quantity: integer('quantity').notNull(),
+  issuedQuantity: integer('issued_quantity').default(0).notNull(),
+  releasedQuantity: integer('released_quantity').default(0).notNull(),
+  returnedQuantity: integer('returned_quantity').default(0).notNull(),
 });
 
 export const stockMovements = pgTable('stock_movements', {
