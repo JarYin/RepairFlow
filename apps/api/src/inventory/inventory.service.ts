@@ -1,0 +1,139 @@
+import { Injectable } from '@nestjs/common';
+import type {
+  CreatePartRequest,
+  Part,
+  UpdatePartRequest,
+} from '@repairflow/contracts';
+import { asc, eq, ilike, sql } from 'drizzle-orm';
+import { forbidUnless, type Actor } from '../actor.js';
+import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
+import { DatabaseService } from '../database/database.service.js';
+import { isUniqueViolation } from '../database/errors.js';
+import { apiError } from '../errors.js';
+import { containing } from '../like.js';
+import {
+  canManageParts,
+  canSeeCost,
+  canViewStock,
+} from './inventory.policy.js';
+import { parts, stockLevels } from './inventory.tables.js';
+
+type PartRecord = typeof parts.$inferSelect;
+type LevelRecord = typeof stockLevels.$inferSelect;
+
+const toPart = (actor: Actor, part: PartRecord, level: LevelRecord): Part => ({
+  id: part.id,
+  name: part.name,
+  unitPriceSatang: part.unitPriceSatang,
+  ...(canSeeCost(actor.role) && { unitCostSatang: part.unitCostSatang }),
+  stock: {
+    available: level.available,
+    reserved: level.reserved,
+    quarantine: level.quarantine,
+    defective: level.defective,
+    atVendor: level.atVendor,
+  },
+});
+
+/** What an Audit Log keeps of a Part. */
+const recorded = ({ name, unitCostSatang, unitPriceSatang }: PartRecord) => ({
+  name,
+  unitCostSatang,
+  unitPriceSatang,
+});
+
+// The unique index on the name is the check, so two requests at once cannot both pass.
+async function refusingTakenName<T>(write: PromiseLike<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    throw apiError(409, 'PART_NAME_TAKEN', 'มี Part ชื่อนี้อยู่แล้ว');
+  }
+}
+
+@Injectable()
+export class InventoryService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly auditLogs: AuditLogsService,
+  ) {}
+
+  private withLevels() {
+    // RLS limits both tables to this Shop, so the Part id alone joins them.
+    return this.database.tx
+      .select()
+      .from(parts)
+      .innerJoin(stockLevels, eq(stockLevels.partId, parts.id));
+  }
+
+  async list(actor: Actor, term?: string): Promise<Part[]> {
+    forbidUnless(canViewStock(actor.role));
+    const rows = await this.withLevels()
+      .where(term ? ilike(parts.name, containing(term)) : undefined)
+      .orderBy(asc(sql`lower(${parts.name})`));
+    return rows.map((row) => toPart(actor, row.parts, row.stock_levels));
+  }
+
+  async create(actor: Actor, input: CreatePartRequest): Promise<Part> {
+    forbidUnless(canManageParts(actor.role));
+    const { shopId } = this.database;
+    const [part] = await refusingTakenName(
+      this.database.tx
+        .insert(parts)
+        .values({ shopId, ...input })
+        .returning(),
+    );
+    const [level] = await this.database.tx
+      .insert(stockLevels)
+      .values({ shopId, partId: part.id })
+      .returning();
+    await this.auditLogs.record({
+      actorUserId: actor.userId,
+      action: 'part.created',
+      entityType: 'part',
+      entityId: part.id,
+      details: recorded(part),
+    });
+    return toPart(actor, part, level);
+  }
+
+  async update(
+    actor: Actor,
+    id: string,
+    change: UpdatePartRequest,
+  ): Promise<Part> {
+    forbidUnless(canManageParts(actor.role));
+    // Locked, so the Audit Log's "from" is what this change replaced.
+    const [before] = await this.database.tx
+      .select()
+      .from(parts)
+      .where(eq(parts.id, id))
+      .for('update');
+    if (!before) throw apiError(404, 'NOT_FOUND', 'ไม่พบ Part');
+
+    const [part] = await refusingTakenName(
+      this.database.tx
+        .update(parts)
+        .set({
+          name: change.name ?? before.name,
+          unitCostSatang: change.unitCostSatang ?? before.unitCostSatang,
+          unitPriceSatang: change.unitPriceSatang ?? before.unitPriceSatang,
+        })
+        .where(eq(parts.id, id))
+        .returning(),
+    );
+    await this.auditLogs.record({
+      actorUserId: actor.userId,
+      action: 'part.updated',
+      entityType: 'part',
+      entityId: id,
+      details: { from: recorded(before), to: recorded(part) },
+    });
+    const [level] = await this.database.tx
+      .select()
+      .from(stockLevels)
+      .where(eq(stockLevels.partId, id));
+    return toPart(actor, part, level);
+  }
+}

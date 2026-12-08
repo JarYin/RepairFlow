@@ -38,6 +38,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
         <strong>{me.shop.name}</strong>
         <nav className="flex gap-3 text-sm">
           <Link href="/work-orders">Work Orders</Link>
+          {me.user.role !== "CUSTOMER" && <Link href="/parts">Parts</Link>}
           {me.user.role === "OWNER" && <Link href="/users">พนักงาน</Link>}
         </nav>
         <span className="ml-auto text-sm text-neutral-500">

@@ -6,6 +6,7 @@ import request, { type Response } from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { hashPassword } from '../src/users/secrets.js';
 
 export const ORIGIN = 'http://web.test';
 export const PASSWORD = 'correct horse battery';
@@ -133,4 +134,55 @@ export async function addStaff(
   });
   expect(accepted.status).toBe(200);
   return { browser, id: invited.body.user.id, loginId };
+}
+
+// Customer accounts arrive in Sprint 4, so there is no route that makes one yet.
+export async function customerBrowser(
+  app: INestApplication<App>,
+  admin: Client,
+  shop: TestShop,
+): Promise<Browser> {
+  const customerId = randomUUID();
+  await admin.query(
+    `INSERT INTO customers (shop_id, id, name) VALUES ($1, $2, 'portal')`,
+    [shop.id, customerId],
+  );
+  await admin.query(
+    `INSERT INTO users (shop_id, role, login_id, display_name, password_hash, customer_id, status)
+     VALUES ($1, 'CUSTOMER', '0800000000', 'ลูกค้า', $2, $3, 'ACTIVE')`,
+    [shop.id, await hashPassword(PASSWORD), customerId],
+  );
+  const browser = new Browser(app);
+  const response = await browser.post('/api/auth/login', {
+    shopSlug: shop.slug,
+    loginId: '0800000000',
+    password: PASSWORD,
+  });
+  expect(response.status).toBe(200);
+  return browser;
+}
+
+/** A Part with its levels and one Reservation. No route reserves until Sprint 4. */
+export async function seedStock(
+  admin: Client,
+  shopId: string,
+  workOrderId: string,
+): Promise<{ partId: string; reservationId: string }> {
+  const partId = randomUUID();
+  const reservationId = randomUUID();
+  await admin.query(
+    `INSERT INTO parts (shop_id, id, name, unit_cost_satang, unit_price_satang)
+     VALUES ($1, $2, 'จอ', 1, 2)`,
+    [shopId, partId],
+  );
+  await admin.query(
+    'INSERT INTO stock_levels (shop_id, part_id) VALUES ($1, $2)',
+    [shopId, partId],
+  );
+  await admin.query(
+    `INSERT INTO reservations (shop_id, id, work_order_id, part_id, quantity)
+     VALUES ($1, $2, $3, $4, 1)`,
+    [shopId, reservationId, workOrderId, partId],
+  );
+  return { partId, reservationId };
 }

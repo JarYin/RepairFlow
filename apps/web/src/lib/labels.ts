@@ -18,6 +18,10 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   CUSTOMER: "Customer",
 };
 
+// Money travels as satang, and people type and read baht.
+export const toSatang = (baht: string) => Math.round(Number(baht) * 100);
+export const toBaht = (satang: number) => (satang / 100).toFixed(2);
+
 export const dateTime = (iso: string) =>
   new Date(iso).toLocaleString("th-TH", {
     dateStyle: "medium",

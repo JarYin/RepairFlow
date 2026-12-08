@@ -14,6 +14,12 @@ import { apiErrorSchema } from './common.js';
 import { customerWithDevicesSchema } from './customers.js';
 import { healthResponseSchema } from './health.js';
 import {
+  createPartRequestSchema,
+  partListQuerySchema,
+  partSchema,
+  updatePartRequestSchema,
+} from './inventory.js';
+import {
   accessLinkSchema,
   invitedUserSchema,
   inviteUserRequestSchema,
@@ -78,6 +84,9 @@ const ROUTES: [Method, string, Operation][] = [
   ['post', '/api/users/{id}/access-link', { summary: 'Issue a new invite or reset link', status: 201, response: accessLinkSchema }],
   ['get', '/api/users/technicians', { summary: 'Technicians who can be assigned', response: z.array(technicianSchema) }],
   ['get', '/api/customers', { summary: 'Search Customers by name or phone', query: z.object({ q: z.string().optional() }), response: z.array(customerWithDevicesSchema) }],
+  ['get', '/api/parts', { summary: 'Parts with their stock levels', query: partListQuerySchema, response: z.array(partSchema) }],
+  ['post', '/api/parts', { summary: 'Add a Part', status: 201, body: createPartRequestSchema, response: partSchema }],
+  ['patch', '/api/parts/{id}', { summary: 'Change a Part', body: updatePartRequestSchema, response: partSchema }],
   ['get', '/api/work-orders', { summary: 'Search and filter Work Orders', query: workOrderListQuerySchema, response: workOrderPageSchema }],
   ['post', '/api/work-orders', { summary: 'Open a Work Order', status: 201, body: createWorkOrderRequestSchema, response: workOrderDetailSchema }],
   ['get', '/api/work-orders/{id}', { summary: 'One Work Order', response: workOrderDetailSchema }],

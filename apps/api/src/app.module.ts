@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { HealthModule } from './health/health.module.js';
+import { InventoryModule } from './inventory/inventory.module.js';
 import { SpikeModule } from './spike/spike.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WorkOrdersModule } from './work-orders/work-orders.module.js';
@@ -15,6 +16,7 @@ const spikeModules = process.env.SPIKE_ENABLED === 'true' ? [SpikeModule] : [];
     UsersModule,
     CustomersModule,
     WorkOrdersModule,
+    InventoryModule,
     HealthModule,
     ...spikeModules,
   ],

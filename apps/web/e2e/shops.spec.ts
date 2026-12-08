@@ -191,3 +191,66 @@ test("logging out and recovering the Owner with a recovery code", async ({
     page.getByRole("heading", { name: "Work Orders" }),
   ).toBeVisible();
 });
+
+test("the Owner keeps the Part list and staff read the stock levels", async ({
+  browser,
+}) => {
+  const { page: owner } = await signUp(browser);
+  const technician = await invite(browser, owner, "krit", "TECHNICIAN");
+
+  await owner.getByRole("link", { name: "Parts" }).click();
+  await expect(owner.getByText("ยังไม่มี Part")).toBeVisible();
+  for (const name of ["Screen i13", "Battery i13"]) {
+    await owner.getByRole("button", { name: "+ Part" }).click();
+    await owner.getByLabel("ชื่อ Part").fill(name);
+    await owner.getByLabel("ต้นทุนต่อชิ้น (บาท)").fill("1200.50");
+    await owner.getByLabel("ราคาขาย (บาท)").fill("2500");
+    await owner.getByRole("button", { name: "บันทึก" }).click();
+    await expect(
+      owner.getByRole("cell", { name, exact: true }),
+    ).toBeVisible();
+  }
+  const screen = owner.getByRole("row", { name: /Screen i13/ });
+  // Available, Reserved, Quarantine, Defective, At Vendor.
+  for (const column of [1, 2, 3, 4, 5]) {
+    await expect(screen.getByRole("cell").nth(column)).toHaveText("0");
+  }
+
+  await owner.getByRole("button", { name: "แก้ไข Screen i13" }).click();
+  await expect(owner.getByLabel("ต้นทุนต่อชิ้น (บาท)")).toHaveValue("1200.50");
+  await owner.getByLabel("ชื่อ Part").fill("Screen i14");
+  const change = owner.waitForRequest((request) => request.method() === "PATCH");
+  await owner.getByRole("button", { name: "บันทึก" }).click();
+  // Only what was edited, so an old cost in the form cannot replace a newer one.
+  expect((await change).postDataJSON()).toEqual({ name: "Screen i14" });
+  await expect(
+    owner.getByRole("cell", { name: "Screen i14", exact: true }),
+  ).toBeVisible();
+
+  // A name already taken is refused, and the form keeps what was typed.
+  await owner.getByRole("button", { name: "+ Part" }).click();
+  await owner.getByLabel("ชื่อ Part").fill("battery i13");
+  await owner.getByLabel("ต้นทุนต่อชิ้น (บาท)").fill("1");
+  await owner.getByLabel("ราคาขาย (บาท)").fill("1");
+  await owner.getByRole("button", { name: "บันทึก" }).click();
+  await expect(owner.getByRole("alert").first()).toHaveText(
+    "มี Part ชื่อนี้อยู่แล้ว",
+  );
+  await expect(owner.getByLabel("ชื่อ Part")).toHaveValue("battery i13");
+
+  await technician.goto("/parts");
+  await technician.getByLabel("ค้นหา").fill("screen");
+  await technician.getByRole("button", { name: "ค้นหา" }).click();
+  await expect(
+    technician.getByRole("cell", { name: "Screen i14", exact: true }),
+  ).toBeVisible();
+  await expect(
+    technician.getByRole("cell", { name: "Battery i13", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    technician.getByRole("button", { name: "+ Part" }),
+  ).toHaveCount(0);
+  await expect(
+    technician.getByRole("button", { name: /^แก้ไข/ }),
+  ).toHaveCount(0);
+});
