@@ -5,16 +5,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, ErrorNote, Field, Input } from "@/components/ui";
 import { ApiFailure, errorMessage } from "@/lib/api";
+import { BUCKET_LABELS } from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
 import { useMe } from "../staff-shell";
 import { PartForm } from "./part-form";
+import { ReceiptForm } from "./receipt-form";
 
 const LEVELS: [keyof StockLevels, string][] = [
-  ["available", "Available"],
-  ["reserved", "Reserved"],
-  ["quarantine", "Quarantine"],
-  ["defective", "Defective"],
-  ["atVendor", "At Vendor"],
+  ["available", BUCKET_LABELS.AVAILABLE],
+  ["reserved", BUCKET_LABELS.RESERVED],
+  ["quarantine", BUCKET_LABELS.QUARANTINE],
+  ["defective", BUCKET_LABELS.DEFECTIVE],
+  ["atVendor", BUCKET_LABELS.AT_VENDOR],
 ];
 
 export function PartStock() {
@@ -26,7 +28,13 @@ export function PartStock() {
   const { data, error, reload } = useLoad<Part[]>(
     `/api/parts?${new URLSearchParams(q ? { q } : {})}`,
   );
-  const [editing, setEditing] = useState<Part | "new">();
+  const [open, setOpen] = useState<Part | "new" | "receipt">();
+
+  const close = () => setOpen(undefined);
+  const saved = () => {
+    close();
+    reload();
+  };
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,32 +51,33 @@ export function PartStock() {
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Parts</h1>
-        {isOwner && <Button onClick={() => setEditing("new")}>+ Part</Button>}
-      </div>
-
-      {editing && (
+      {open === "receipt" && <ReceiptForm onClose={close} onSaved={saved} />}
+      {open && open !== "receipt" && (
         <PartForm
           // A new form for each Part, so no typed value carries over.
-          key={editing === "new" ? "new" : editing.id}
-          part={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(undefined)}
-          onSaved={() => {
-            setEditing(undefined);
-            reload();
-          }}
+          key={open === "new" ? "new" : open.id}
+          part={open === "new" ? undefined : open}
+          onClose={close}
+          onSaved={saved}
         />
       )}
 
-      <form key={q} onSubmit={search} className="flex items-end gap-3">
-        <Field label="ค้นหา">
-          <Input name="q" defaultValue={q} maxLength={100} />
-        </Field>
-        <Button type="submit" variant="secondary">
-          ค้นหา
-        </Button>
-      </form>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <form key={q} onSubmit={search} className="flex items-end gap-3">
+          <Field label="ค้นหา">
+            <Input name="q" defaultValue={q} maxLength={100} />
+          </Field>
+          <Button type="submit" variant="secondary">
+            ค้นหา
+          </Button>
+        </form>
+        {isOwner && (
+          <div className="flex gap-3">
+            <Button onClick={() => setOpen("new")}>+ Part</Button>
+            <Button onClick={() => setOpen("receipt")}>RECEIPT</Button>
+          </div>
+        )}
+      </div>
 
       <ErrorNote>{error ? errorMessage(error) : null}</ErrorNote>
 
@@ -103,7 +112,7 @@ export function PartStock() {
                       <Button
                         variant="secondary"
                         aria-label={`แก้ไข ${part.name}`}
-                        onClick={() => setEditing(part)}
+                        onClick={() => setOpen(part)}
                       >
                         แก้ไข
                       </Button>

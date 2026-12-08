@@ -38,3 +38,87 @@ export const partSchema = z.object({
   stock: stockLevelsSchema,
 });
 export type Part = z.infer<typeof partSchema>;
+
+/** Where stock can be. WORK_ORDER and EXTERNAL have no level of their own. */
+export const stockBucketSchema = z.enum([
+  'AVAILABLE',
+  'RESERVED',
+  'QUARANTINE',
+  'DEFECTIVE',
+  'AT_VENDOR',
+  'WORK_ORDER',
+  'EXTERNAL',
+]);
+export type StockBucket = z.infer<typeof stockBucketSchema>;
+
+export const movementTypeSchema = z.enum([
+  'RECEIPT',
+  'RESERVE',
+  'RELEASE',
+  'ISSUE',
+  'RETURN_UNUSED',
+  'MARK_DEFECTIVE',
+  'INSPECT_PASS',
+  'INSPECT_FAIL',
+  'VENDOR_SEND',
+  'VENDOR_RESOLVE',
+  'SCRAP',
+  'COUNT_ADJUST',
+]);
+export type MovementType = z.infer<typeof movementTypeSchema>;
+
+export const defectReasonSchema = z.enum(['STORE_DAMAGE', 'REPAIR_DAMAGE', 'DOA']);
+export type DefectReason = z.infer<typeof defectReasonSchema>;
+
+export const vendorActionSchema = z.enum([
+  'RETURN',
+  'REPAIR',
+  'REPLACED',
+  'REPAIRED',
+  'CREDIT',
+]);
+export type VendorAction = z.infer<typeof vendorActionSchema>;
+
+/** The most one movement may carry, so that a slip of the keyboard is refused. */
+export const MAX_MOVEMENT_QUANTITY = 100_000;
+
+export const movementQuantitySchema = z.number().int().min(1).max(MAX_MOVEMENT_QUANTITY);
+
+export const receiveStockRequestSchema = z.object({
+  quantity: movementQuantitySchema,
+  to: stockBucketSchema.extract(['AVAILABLE', 'QUARANTINE']),
+  unitCostSatang: satangSchema,
+});
+export type ReceiveStockRequest = z.infer<typeof receiveStockRequestSchema>;
+
+export const stockMovementListQuerySchema = z.object({
+  partId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+});
+export type StockMovementListQuery = z.infer<typeof stockMovementListQuerySchema>;
+
+export const stockMovementSchema = z.object({
+  id: z.uuid(),
+  part: z.object({ id: z.uuid(), name: z.string() }),
+  type: movementTypeSchema,
+  from: stockBucketSchema,
+  to: stockBucketSchema,
+  quantity: z.number().int(),
+  unitCostSatang: satangSchema.nullable(),
+  workOrderId: z.uuid().nullable(),
+  defectReason: defectReasonSchema.nullable(),
+  vendorAction: vendorActionSchema.nullable(),
+  reason: z.string().nullable(),
+  /** The display name of the User who made it. */
+  actor: z.string(),
+  createdAt: z.iso.datetime(),
+});
+export type StockMovement = z.infer<typeof stockMovementSchema>;
+
+export const stockMovementPageSchema = z.object({
+  items: z.array(stockMovementSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+});
+export type StockMovementPage = z.infer<typeof stockMovementPageSchema>;

@@ -238,7 +238,32 @@ test("the Owner keeps the Part list and staff read the stock levels", async ({
   );
   await expect(owner.getByLabel("ชื่อ Part")).toHaveValue("battery i13");
 
+  // RECEIPT puts stock on the shelf, at the cost paid.
+  await owner.getByRole("button", { name: "ยกเลิก" }).click();
+  await owner.getByRole("button", { name: "RECEIPT" }).click();
+  await owner
+    .getByRole("combobox", { name: /^Part/ })
+    .selectOption({ label: "Screen i14" });
+  await expect(owner.getByLabel("ต้นทุนต่อชิ้น (บาท)")).toHaveValue("1200.50");
+  await owner.getByLabel("จำนวน").fill("3");
+  await owner.getByLabel("ต้นทุนต่อชิ้น (บาท)").fill("1300");
+  await owner.getByRole("button", { name: "บันทึก" }).click();
+  const restocked = owner.getByRole("row", { name: /Screen i14/ });
+  await expect(restocked.getByRole("cell").nth(1)).toHaveText("3");
+
+  await owner.getByRole("link", { name: "Stock Movements" }).click();
+  const received = owner.getByRole("row", { name: /RECEIPT/ });
+  await expect(received).toContainText("ภายนอก → Available");
+  await expect(received).toContainText("Screen i14");
+  await expect(received).toContainText("1300.00");
+
   await technician.goto("/parts");
+  await expect(
+    technician.getByRole("button", { name: "RECEIPT" }),
+  ).toHaveCount(0);
+  await expect(
+    technician.getByRole("link", { name: "Stock Movements" }),
+  ).toHaveCount(0);
   await technician.getByLabel("ค้นหา").fill("screen");
   await technician.getByRole("button", { name: "ค้นหา" }).click();
   await expect(

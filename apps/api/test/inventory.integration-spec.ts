@@ -95,7 +95,7 @@ describe('Parts', () => {
 
   it('shows each level in its own column', async () => {
     const part = await createPart();
-    // Nothing moves stock yet: RECEIPT is the next ticket.
+    // Set directly: RECEIPT fills only two of the five levels.
     await admin.query(
       `UPDATE stock_levels
           SET available = 1, reserved = 2, quarantine = 3, defective = 4, at_vendor = 5

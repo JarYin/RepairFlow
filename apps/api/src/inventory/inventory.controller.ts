@@ -11,9 +11,11 @@ import {
 import {
   createPartRequestSchema,
   partListQuerySchema,
+  receiveStockRequestSchema,
   updatePartRequestSchema,
   type CreatePartRequest,
   type PartListQuery,
+  type ReceiveStockRequest,
   type UpdatePartRequest,
 } from '@repairflow/contracts';
 import { CurrentActor, type Actor } from '../actor.js';
@@ -38,6 +40,15 @@ export class InventoryController {
     @Body(new ZodPipe(createPartRequestSchema)) body: CreatePartRequest,
   ) {
     return this.inventory.create(actor, body);
+  }
+
+  @Post(':id/receipts')
+  receive(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(receiveStockRequestSchema)) body: ReceiveStockRequest,
+  ) {
+    return this.inventory.receive(actor, id, body);
   }
 
   @Patch(':id')

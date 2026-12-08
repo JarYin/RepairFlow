@@ -17,6 +17,9 @@ import {
   createPartRequestSchema,
   partListQuerySchema,
   partSchema,
+  receiveStockRequestSchema,
+  stockMovementListQuerySchema,
+  stockMovementPageSchema,
   updatePartRequestSchema,
 } from './inventory.js';
 import {
@@ -87,6 +90,8 @@ const ROUTES: [Method, string, Operation][] = [
   ['get', '/api/parts', { summary: 'Parts with their stock levels', query: partListQuerySchema, response: z.array(partSchema) }],
   ['post', '/api/parts', { summary: 'Add a Part', status: 201, body: createPartRequestSchema, response: partSchema }],
   ['patch', '/api/parts/{id}', { summary: 'Change a Part', body: updatePartRequestSchema, response: partSchema }],
+  ['post', '/api/parts/{id}/receipts', { summary: 'Receive stock of a Part', status: 201, body: receiveStockRequestSchema, response: partSchema }],
+  ['get', '/api/stock-movements', { summary: 'Stock Movements, newest first', query: stockMovementListQuerySchema, response: stockMovementPageSchema }],
   ['get', '/api/work-orders', { summary: 'Search and filter Work Orders', query: workOrderListQuerySchema, response: workOrderPageSchema }],
   ['post', '/api/work-orders', { summary: 'Open a Work Order', status: 201, body: createWorkOrderRequestSchema, response: workOrderDetailSchema }],
   ['get', '/api/work-orders/{id}', { summary: 'One Work Order', response: workOrderDetailSchema }],

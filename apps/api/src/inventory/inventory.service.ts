@@ -2,21 +2,30 @@ import { Injectable } from '@nestjs/common';
 import type {
   CreatePartRequest,
   Part,
+  ReceiveStockRequest,
+  StockMovementListQuery,
+  StockMovementPage,
   UpdatePartRequest,
 } from '@repairflow/contracts';
-import { asc, eq, ilike, sql } from 'drizzle-orm';
+import { asc, count, desc, eq, ilike, sql } from 'drizzle-orm';
 import { forbidUnless, type Actor } from '../actor.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { DatabaseService } from '../database/database.service.js';
 import { isUniqueViolation } from '../database/errors.js';
 import { apiError } from '../errors.js';
 import { containing } from '../like.js';
+import { UsersService } from '../users/users.service.js';
 import {
   canManageParts,
+  canReceiveStock,
   canSeeCost,
   canViewStock,
+  canViewStockMovements,
 } from './inventory.policy.js';
-import { parts, stockLevels } from './inventory.tables.js';
+import { parts, stockLevels, stockMovements } from './inventory.tables.js';
+import { StockLedgerService } from './stock-ledger.service.js';
+
+export const MOVEMENT_PAGE_SIZE = 20;
 
 type PartRecord = typeof parts.$inferSelect;
 type LevelRecord = typeof stockLevels.$inferSelect;
@@ -57,6 +66,8 @@ export class InventoryService {
   constructor(
     private readonly database: DatabaseService,
     private readonly auditLogs: AuditLogsService,
+    private readonly ledger: StockLedgerService,
+    private readonly users: UsersService,
   ) {}
 
   private withLevels() {
@@ -104,12 +115,13 @@ export class InventoryService {
     change: UpdatePartRequest,
   ): Promise<Part> {
     forbidUnless(canManageParts(actor.role));
-    // Locked, so the Audit Log's "from" is what this change replaced.
+    // Locked, so the Audit Log's "from" is what this change replaced. Not FOR UPDATE,
+    // which would also stop movements and Reservations that only point at the Part.
     const [before] = await this.database.tx
       .select()
       .from(parts)
       .where(eq(parts.id, id))
-      .for('update');
+      .for('no key update');
     if (!before) throw apiError(404, 'NOT_FOUND', 'ไม่พบ Part');
 
     const [part] = await refusingTakenName(
@@ -135,5 +147,69 @@ export class InventoryService {
       .from(stockLevels)
       .where(eq(stockLevels.partId, id));
     return toPart(actor, part, level);
+  }
+
+  /** RECEIPT. The cost paid becomes the Part's unit cost. */
+  async receive(
+    actor: Actor,
+    partId: string,
+    { quantity, to, unitCostSatang }: ReceiveStockRequest,
+  ): Promise<Part> {
+    forbidUnless(canReceiveStock(actor.role));
+    await this.ledger.move({
+      type: 'RECEIPT',
+      partId,
+      from: 'EXTERNAL',
+      to,
+      quantity,
+      unitCostSatang,
+      actorUserId: actor.userId,
+    });
+    // After the move, so stock levels are locked before any other row.
+    return this.update(actor, partId, { unitCostSatang });
+  }
+
+  async movements(
+    actor: Actor,
+    { partId, page }: StockMovementListQuery,
+  ): Promise<StockMovementPage> {
+    forbidUnless(canViewStockMovements(actor.role));
+    const condition = partId ? eq(stockMovements.partId, partId) : undefined;
+    const [{ total }] = await this.database.tx
+      .select({ total: count() })
+      .from(stockMovements)
+      .where(condition);
+    const rows = await this.database.tx
+      .select({ movement: stockMovements, partName: parts.name })
+      .from(stockMovements)
+      .innerJoin(parts, eq(parts.id, stockMovements.partId))
+      .where(condition)
+      .orderBy(desc(stockMovements.createdAt), desc(stockMovements.id))
+      .limit(MOVEMENT_PAGE_SIZE)
+      .offset((page - 1) * MOVEMENT_PAGE_SIZE);
+    const names = await this.users.displayNames(
+      rows.map((row) => row.movement.actorUserId),
+    );
+
+    return {
+      items: rows.map(({ movement, partName }) => ({
+        id: movement.id,
+        part: { id: movement.partId, name: partName },
+        type: movement.type,
+        from: movement.from,
+        to: movement.to,
+        quantity: movement.quantity,
+        unitCostSatang: movement.unitCostSatang,
+        workOrderId: movement.workOrderId,
+        defectReason: movement.defectReason,
+        vendorAction: movement.vendorAction,
+        reason: movement.reason,
+        actor: names.get(movement.actorUserId)!,
+        createdAt: movement.createdAt.toISOString(),
+      })),
+      total,
+      page,
+      pageSize: MOVEMENT_PAGE_SIZE,
+    };
   }
 }
