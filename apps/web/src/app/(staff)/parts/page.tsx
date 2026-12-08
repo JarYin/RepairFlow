@@ -1,5 +1,5 @@
-import { PartStock } from "./part-stock";
+import { Parts } from "./parts";
 
 export default function PartsPage() {
-  return <PartStock />;
+  return <Parts />;
 }

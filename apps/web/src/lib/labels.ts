@@ -1,4 +1,8 @@
-import type { UserRole, WorkOrderStatus } from "@repairflow/contracts";
+import type {
+  StockBucket,
+  UserRole,
+  WorkOrderStatus,
+} from "@repairflow/contracts";
 
 export const STATUS_LABELS: Record<WorkOrderStatus, string> = {
   RECEIVED: "รับเครื่องแล้ว",
@@ -16,6 +20,16 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   RECEPTIONIST: "Receptionist",
   TECHNICIAN: "Technician",
   CUSTOMER: "Customer",
+};
+
+export const BUCKET_LABELS: Record<StockBucket, string> = {
+  AVAILABLE: "Available",
+  RESERVED: "Reserved",
+  QUARANTINE: "Quarantine",
+  DEFECTIVE: "Defective",
+  AT_VENDOR: "At Vendor",
+  WORK_ORDER: "งาน",
+  EXTERNAL: "ภายนอก",
 };
 
 // Money travels as satang, and people type and read baht.

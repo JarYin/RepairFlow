@@ -6,6 +6,8 @@ import request, { type Response } from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { DatabaseService } from '../src/database/database.service.js';
+import { StockLedgerService } from '../src/inventory/stock-ledger.service.js';
 import { hashPassword } from '../src/users/secrets.js';
 import { ADMIN_URL } from './database-urls.js';
 
@@ -186,4 +188,20 @@ export async function seedStock(
     [shopId, reservationId, workOrderId, partId],
   );
   return { partId, reservationId };
+}
+
+/** Where the Shop's stock levels disagree with its Stock Movements. */
+export const stockMismatches = (app: INestApplication<App>, shopId: string) =>
+  app
+    .get(DatabaseService)
+    .runInShopTransaction(shopId, () =>
+      app.get(StockLedgerService).mismatches(),
+    );
+
+/** Call after anything that moves stock, whether it succeeded or not. */
+export async function expectStockToBalance(
+  app: INestApplication<App>,
+  shopId: string,
+): Promise<void> {
+  expect(await stockMismatches(app, shopId)).toEqual([]);
 }

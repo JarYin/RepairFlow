@@ -52,7 +52,7 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 | `users` | User, บทบาท, ลิงก์เชิญ, recovery codes | `shops`, `audit-logs` |
 | `auth` | ล็อกอิน, token, การตรวจ request | `users`, `shops`, `audit-logs` |
 | `customers` | Customer และ Device | `audit-logs` |
-| `inventory` | Part, ยอดตามสถานะ, Reservation, Issue, Part Request, Stock Movement | `notifications`, `audit-logs` |
+| `inventory` | Part, ยอดตามสถานะ, Reservation, Issue, Part Request, Stock Movement | `users`, `notifications`, `audit-logs` |
 | `work-orders` | Work Order, การเปลี่ยนสถานะ, Status History, รูปภาพ | `customers`, `users`, `inventory`, `notifications`, `audit-logs` |
 | `quotations` | Quotation และ Approval | `work-orders`, `inventory`, `notifications`, `audit-logs` |
 | `payments` | Payment และ Outstanding Balance | `quotations`, `audit-logs` |

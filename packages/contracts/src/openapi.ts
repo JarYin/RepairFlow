@@ -17,6 +17,9 @@ import {
   createPartRequestSchema,
   partListQuerySchema,
   partSchema,
+  receiveStockRequestSchema,
+  stockMovementListQuerySchema,
+  stockMovementPageSchema,
   updatePartRequestSchema,
 } from './inventory.js';
 import {
@@ -92,6 +95,8 @@ const ROUTES: [Method, string, Operation][] = [
   ['get', '/api/parts', { summary: 'Parts with their stock levels', query: partListQuerySchema, response: z.array(partSchema) }],
   ['post', '/api/parts', { summary: 'Add a Part', status: 201, body: createPartRequestSchema, response: partSchema }],
   ['patch', '/api/parts/{id}', { summary: 'Change a Part', body: updatePartRequestSchema, response: partSchema }],
+  ['post', '/api/parts/{id}/receipts', { summary: 'Receive stock of a Part', status: 201, body: receiveStockRequestSchema, response: partSchema }],
+  ['get', '/api/stock-movements', { summary: 'Stock Movements, newest first', query: stockMovementListQuerySchema, response: stockMovementPageSchema }],
   ['get', '/api/notifications', { summary: "The caller's Notifications, newest first", query: notificationListQuerySchema, response: notificationPageSchema }],
   ['get', '/api/notifications/unread-count', { summary: "How many of the caller's Notifications are unread", response: unreadNotificationsSchema }],
   ['post', '/api/notifications/{id}/read', { summary: 'Mark a Notification as read', status: 204 }],
