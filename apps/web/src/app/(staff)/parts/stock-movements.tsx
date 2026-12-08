@@ -87,7 +87,13 @@ export function StockMovements() {
                     {movement.type}
                     {/* Why it was done, where the movement says. */}
                     <span className="block text-xs text-neutral-500">
-                      {movement.defectReason ?? movement.reason}
+                      {[
+                        movement.defectReason,
+                        movement.vendorAction,
+                        movement.reason,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </td>
                   <td className="p-2 whitespace-nowrap">

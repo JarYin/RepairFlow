@@ -110,6 +110,20 @@ export const stockActionRequestSchema = z.discriminatedUnion('type', [
     type: z.literal('INSPECT_FAIL'),
     quantity: movementQuantitySchema,
   }),
+  // There is no Vendor table, so the reason names the Vendor or their reference.
+  z.object({
+    type: z.literal('VENDOR_SEND'),
+    quantity: movementQuantitySchema,
+    vendorAction: vendorActionSchema.extract(['RETURN', 'REPAIR']),
+    reason: requiredText(500),
+  }),
+  // REPLACED and REPAIRED come back to the shelf. A CREDIT brings nothing back.
+  z.object({
+    type: z.literal('VENDOR_RESOLVE'),
+    quantity: movementQuantitySchema,
+    vendorAction: vendorActionSchema.extract(['REPLACED', 'REPAIRED', 'CREDIT']),
+    reason: requiredText(500),
+  }),
   z.object({
     type: z.literal('SCRAP'),
     quantity: movementQuantitySchema,

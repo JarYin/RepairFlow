@@ -67,6 +67,24 @@ function movementOf(action: StockActionRequest) {
       return { from: 'QUARANTINE', to: 'AVAILABLE' } as const;
     case 'INSPECT_FAIL':
       return { from: 'QUARANTINE', to: 'DEFECTIVE' } as const;
+    case 'VENDOR_SEND': {
+      const { vendorAction, reason } = action;
+      return {
+        from: 'DEFECTIVE',
+        to: 'AT_VENDOR',
+        vendorAction,
+        reason,
+      } as const;
+    }
+    case 'VENDOR_RESOLVE': {
+      const { vendorAction, reason } = action;
+      return {
+        from: 'AT_VENDOR',
+        to: vendorAction === 'CREDIT' ? 'EXTERNAL' : 'AVAILABLE',
+        vendorAction,
+        reason,
+      } as const;
+    }
     case 'SCRAP':
       return {
         from: action.from,
