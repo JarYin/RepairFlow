@@ -187,13 +187,19 @@ export class WorkOrdersService {
     }));
   }
 
-  /** 404 also for another Shop's Work Order, which RLS does not let us see. */
+  /**
+   * 404 also for another Shop's Work Order, which RLS does not let us see.
+   *
+   * The lock is not FOR UPDATE, which would also stop rows that only point at the Work
+   * Order. A RECEIPT writes such rows while it holds stock that the holder of this
+   * lock may be waiting for, so the two would deadlock.
+   */
   async find(id: string, { lock = false } = {}): Promise<WorkOrderRecord> {
     const query = this.database.tx
       .select()
       .from(workOrders)
       .where(eq(workOrders.id, id));
-    const [order] = await (lock ? query.for('update') : query);
+    const [order] = await (lock ? query.for('no key update') : query);
     if (!order) throw apiError(404, 'NOT_FOUND', 'ไม่พบ Work Order');
     return order;
   }
