@@ -2,6 +2,7 @@ import { Logger, Module } from '@nestjs/common';
 import { attachDatabasePool } from '@vercel/functions';
 import { Pool } from 'pg';
 import { DatabaseService, PG_POOL } from './database.service.js';
+import { IdempotencyService } from './idempotency.service.js';
 
 const logger = new Logger('DatabaseModule');
 
@@ -32,9 +33,13 @@ function createPool(): Pool {
 }
 
 @Module({
-  providers: [{ provide: PG_POOL, useFactory: createPool }, DatabaseService],
+  providers: [
+    { provide: PG_POOL, useFactory: createPool },
+    DatabaseService,
+    IdempotencyService,
+  ],
   // The pool is exported only for the spike experiment, which needs a transaction that
   // sets no Shop. Real modules go through DatabaseService.
-  exports: [DatabaseService, PG_POOL],
+  exports: [DatabaseService, IdempotencyService, PG_POOL],
 })
 export class DatabaseModule {}

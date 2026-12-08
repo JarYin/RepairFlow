@@ -19,6 +19,7 @@ import {
   type UpdatePartRequest,
 } from '@repairflow/contracts';
 import { CurrentActor, type Actor } from '../actor.js';
+import { IdempotencyKey } from '../idempotency-key.js';
 import { ZodPipe } from '../validation.js';
 import { InventoryService } from './inventory.service.js';
 
@@ -47,8 +48,9 @@ export class InventoryController {
     @CurrentActor() actor: Actor,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodPipe(receiveStockRequestSchema)) body: ReceiveStockRequest,
+    @IdempotencyKey() key: string,
   ) {
-    return this.inventory.receive(actor, id, body);
+    return this.inventory.receive(actor, id, body, key);
   }
 
   @Patch(':id')
