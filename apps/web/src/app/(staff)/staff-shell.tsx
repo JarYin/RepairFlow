@@ -7,6 +7,7 @@ import { Button, ErrorNote } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
+import { NotificationsLink, UnreadProvider } from "./notifications/unread";
 
 const MeContext = createContext<Me | null>(null);
 
@@ -34,21 +35,24 @@ export function StaffShell({ children }: { children: ReactNode }) {
 
   return (
     <MeContext.Provider value={me}>
-      <header className="flex flex-wrap items-center gap-4 border-b border-neutral-200 px-4 py-2 dark:border-neutral-800">
-        <strong>{me.shop.name}</strong>
-        <nav className="flex gap-3 text-sm">
-          <Link href="/work-orders">Work Orders</Link>
-          {me.user.role !== "CUSTOMER" && <Link href="/parts">Parts</Link>}
-          {me.user.role === "OWNER" && <Link href="/users">พนักงาน</Link>}
-        </nav>
-        <span className="ml-auto text-sm text-neutral-500">
-          {me.user.displayName} · {ROLE_LABELS[me.user.role]}
-        </span>
-        <Button variant="secondary" onClick={logOut}>
-          ออกจากระบบ
-        </Button>
-      </header>
-      <main className="mx-auto w-full max-w-5xl space-y-4 p-4">{children}</main>
+      <UnreadProvider>
+        <header className="flex flex-wrap items-center gap-4 border-b border-neutral-200 px-4 py-2 dark:border-neutral-800">
+          <strong>{me.shop.name}</strong>
+          <nav className="flex gap-3 text-sm">
+            <Link href="/work-orders">Work Orders</Link>
+            {me.user.role !== "CUSTOMER" && <Link href="/parts">Parts</Link>}
+            {me.user.role === "OWNER" && <Link href="/users">พนักงาน</Link>}
+            <NotificationsLink />
+          </nav>
+          <span className="ml-auto text-sm text-neutral-500">
+            {me.user.displayName} · {ROLE_LABELS[me.user.role]}
+          </span>
+          <Button variant="secondary" onClick={logOut}>
+            ออกจากระบบ
+          </Button>
+        </header>
+        <main className="mx-auto w-full max-w-5xl space-y-4 p-4">{children}</main>
+      </UnreadProvider>
     </MeContext.Provider>
   );
 }

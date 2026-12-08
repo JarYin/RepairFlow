@@ -23,6 +23,11 @@ import {
   updatePartRequestSchema,
 } from './inventory.js';
 import {
+  notificationListQuerySchema,
+  notificationPageSchema,
+  unreadNotificationsSchema,
+} from './notifications.js';
+import {
   accessLinkSchema,
   invitedUserSchema,
   inviteUserRequestSchema,
@@ -92,6 +97,9 @@ const ROUTES: [Method, string, Operation][] = [
   ['patch', '/api/parts/{id}', { summary: 'Change a Part', body: updatePartRequestSchema, response: partSchema }],
   ['post', '/api/parts/{id}/receipts', { summary: 'Receive stock of a Part', status: 201, body: receiveStockRequestSchema, response: partSchema }],
   ['get', '/api/stock-movements', { summary: 'Stock Movements, newest first', query: stockMovementListQuerySchema, response: stockMovementPageSchema }],
+  ['get', '/api/notifications', { summary: "The caller's Notifications, newest first", query: notificationListQuerySchema, response: notificationPageSchema }],
+  ['get', '/api/notifications/unread-count', { summary: "How many of the caller's Notifications are unread", response: unreadNotificationsSchema }],
+  ['post', '/api/notifications/{id}/read', { summary: 'Mark a Notification as read', status: 204 }],
   ['get', '/api/work-orders', { summary: 'Search and filter Work Orders', query: workOrderListQuerySchema, response: workOrderPageSchema }],
   ['post', '/api/work-orders', { summary: 'Open a Work Order', status: 201, body: createWorkOrderRequestSchema, response: workOrderDetailSchema }],
   ['get', '/api/work-orders/{id}', { summary: 'One Work Order', response: workOrderDetailSchema }],
