@@ -31,11 +31,14 @@ export const mayMake = (
 export function allowedStatuses(
   actor: Actor,
   order: Assignable,
+  { waitingForParts = false } = {},
 ): WorkOrderStatus[] {
   return Object.entries(TRANSITIONS[order.status])
     .filter(
-      ([, transition]) =>
-        transition.trigger === 'manual' && mayMake(actor, order, transition),
+      ([to, transition]) =>
+        transition.trigger === 'manual' &&
+        mayMake(actor, order, transition) &&
+        !(waitingForParts && to === 'IN_PROGRESS'),
     )
     .map(([status]) => status as WorkOrderStatus);
 }

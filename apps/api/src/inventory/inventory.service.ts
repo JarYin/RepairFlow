@@ -201,6 +201,22 @@ export class InventoryService {
     return { short };
   }
 
+  /**
+   * For a Work Order that is cancelled or completed (AC-34): releases what it has
+   * not issued and cancels what it is still waiting for.
+   *
+   * For `work-orders`, in its transaction. As with `reserve`, the caller checks the
+   * permission and holds the Work Order's lock.
+   */
+  release(actorUserId: string, workOrderId: string): Promise<void> {
+    return this.ledger.release(workOrderId, actorUserId);
+  }
+
+  /** Whether a Part Request of this Work Order is still queued. */
+  hasQueuedRequest(workOrderId: string): Promise<boolean> {
+    return this.ledger.hasQueuedRequest(workOrderId);
+  }
+
   async movements(
     actor: Actor,
     { partId, page }: StockMovementListQuery,

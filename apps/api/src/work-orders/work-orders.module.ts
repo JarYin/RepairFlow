@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
 import { DatabaseModule } from '../database/database.module.js';
+import { InventoryModule } from '../inventory/inventory.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AllocationNotifierModule } from './allocation-notifier.module.js';
 import { BlobStore, createBlobStore } from './blob-store.js';
@@ -16,6 +17,7 @@ import { WorkOrdersService } from './work-orders.service.js';
     UsersModule,
     AuditLogsModule,
     AllocationNotifierModule,
+    InventoryModule,
   ],
   controllers: [WorkOrdersController],
   providers: [
