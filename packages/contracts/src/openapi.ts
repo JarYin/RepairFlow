@@ -109,7 +109,7 @@ const ROUTES: [Method, string, Operation][] = [
   ['post', '/api/parts', { summary: 'Add a Part', status: 201, body: createPartRequestSchema, response: partSchema }],
   ['patch', '/api/parts/{id}', { summary: 'Change a Part', body: updatePartRequestSchema, response: partSchema }],
   ['post', '/api/parts/{id}/receipts', { summary: 'Receive stock of a Part', status: 201, body: receiveStockRequestSchema, response: partSchema, idempotent: true }],
-  ['post', '/api/parts/{id}/movements', { summary: "Mark defective, inspect, scrap or adjust a Part's stock", status: 201, body: stockActionRequestSchema, response: partSchema }],
+  ['post', '/api/parts/{id}/movements', { summary: "Mark defective, inspect, send to or resolve with the vendor, scrap or adjust a Part's stock", status: 201, body: stockActionRequestSchema, response: partSchema }],
   ['get', '/api/stock-movements', { summary: 'Stock Movements, newest first', query: stockMovementListQuerySchema, response: stockMovementPageSchema }],
   ['get', '/api/part-requests', { summary: 'Part Requests waiting for stock, by Part and queue order', response: z.array(queuedPartRequestSchema) }],
   ['post', '/api/part-requests/{id}/move', { summary: "Move a Part Request one place in its Part's queue", status: 204, body: moveInQueueRequestSchema }],

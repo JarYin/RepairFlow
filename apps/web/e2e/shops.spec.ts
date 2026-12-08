@@ -321,11 +321,17 @@ test("the Owner works on a Part's stock from the Actions menu", async ({
   await page.getByRole("button", { name: "บันทึก" }).click();
 
   const row = page.getByRole("row", { name: /Screen i13/ });
-  // Available, Quarantine and Defective of the Part.
-  const levels = async (available: number, quarantine: number, bad: number) => {
+  // Available, Quarantine, Defective and At Vendor of the Part.
+  const levels = async (
+    available: number,
+    quarantine: number,
+    bad: number,
+    atVendor = 0,
+  ) => {
     await expect(row.getByRole("cell").nth(1)).toHaveText(String(available));
     await expect(row.getByRole("cell").nth(3)).toHaveText(String(quarantine));
     await expect(row.getByRole("cell").nth(4)).toHaveText(String(bad));
+    await expect(row.getByRole("cell").nth(5)).toHaveText(String(atVendor));
   };
   const act = async (type: string, fill: () => Promise<unknown>) => {
     await row.getByLabel("Actions Screen i13").click();
@@ -350,6 +356,26 @@ test("the Owner works on a Part's stock from the Actions menu", async ({
   await levels(2, 1, 0);
   await act("INSPECT_FAIL", () => quantity("1"));
   await levels(2, 0, 1);
+  await act("VENDOR_SEND", async () => {
+    await quantity("1");
+    await page.getByLabel("ส่งไปเพื่อ").selectOption("REPAIR");
+    await page.getByLabel("ผู้ขายหรือเลขอ้างอิง").fill("ร้านอะไหล่ A #42");
+  });
+  await levels(2, 0, 0, 1);
+  await act("VENDOR_RESOLVE", async () => {
+    await quantity("1");
+    await page.getByLabel("ผลจากผู้ขาย").selectOption("REPAIRED");
+    await page.getByLabel("ผู้ขายหรือเลขอ้างอิง").fill("ร้านอะไหล่ A #42");
+  });
+  await levels(3, 0, 0);
+  // One more broken one, for Scrap below.
+  await act("MARK_DEFECTIVE", async () => {
+    await quantity("1");
+    await page.getByLabel("สาเหตุที่เสีย").selectOption("STORE_DAMAGE");
+  });
+  await levels(2, 1, 0);
+  await act("INSPECT_FAIL", () => quantity("1"));
+  await levels(2, 0, 1);
 
   // More than there is: refused, and the form stays to be corrected.
   const scrap = async (value: string) => {
@@ -365,7 +391,10 @@ test("the Owner works on a Part's stock from the Actions menu", async ({
 
   await page.getByRole("link", { name: "Stock Movements" }).click();
   await expect(page.getByRole("row", { name: /SCRAP/ })).toContainText("จอแตก");
-  await expect(page.getByRole("row", { name: /MARK_DEFECTIVE/ })).toContainText(
-    "DOA",
+  await expect(
+    page.getByRole("row", { name: /MARK_DEFECTIVE.*DOA/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("row", { name: /VENDOR_SEND/ })).toContainText(
+    "REPAIR · ร้านอะไหล่ A #42",
   );
 });

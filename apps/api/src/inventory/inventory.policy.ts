@@ -4,7 +4,8 @@ import type { UserRole } from '@repairflow/contracts';
 export const canViewStock = (role: UserRole) => role !== 'CUSTOMER';
 export const canManageParts = (role: UserRole) => role === 'OWNER';
 export const canReceiveStock = (role: UserRole) => role === 'OWNER';
-// MARK_DEFECTIVE of stock on the shelf, inspection, Scrap and count adjustment.
+// MARK_DEFECTIVE of stock on the shelf, inspection, the Vendor, Scrap and count
+// adjustment.
 export const canActOnStock = (role: UserRole) => role === 'OWNER';
 // Not in that table: the Sprint 3 spec keeps cost and history to the Owner.
 export const canViewStockMovements = (role: UserRole) => role === 'OWNER';

@@ -17,6 +17,8 @@ export const STOCK_ACTIONS: Record<StockActionType, string> = {
   MARK_DEFECTIVE: "ของเสียในคลัง",
   INSPECT_PASS: "ตรวจผ่าน",
   INSPECT_FAIL: "ตรวจไม่ผ่าน",
+  VENDOR_SEND: "ส่งผู้ขาย",
+  VENDOR_RESOLVE: "รับผลจากผู้ขาย",
   SCRAP: "ตัดทิ้ง",
   COUNT_ADJUST: "ปรับยอดจากการนับ",
 };
@@ -84,6 +86,29 @@ export function StockActionForm({
             </Select>
           </Field>
         )}
+        {type === "VENDOR_SEND" && (
+          <Field label="ส่งไปเพื่อ">
+            <Select name="vendorAction" defaultValue="" required>
+              <option value="" disabled>
+                คืนหรือซ่อม
+              </option>
+              <option value="RETURN">RETURN (คืน)</option>
+              <option value="REPAIR">REPAIR (ส่งซ่อม)</option>
+            </Select>
+          </Field>
+        )}
+        {type === "VENDOR_RESOLVE" && (
+          <Field label="ผลจากผู้ขาย">
+            <Select name="vendorAction" defaultValue="" required>
+              <option value="" disabled>
+                เลือกผล
+              </option>
+              <option value="REPLACED">REPLACED (ได้ของแทน)</option>
+              <option value="REPAIRED">REPAIRED (ซ่อมกลับมา)</option>
+              <option value="CREDIT">CREDIT (ได้เครดิต ไม่มีของกลับ)</option>
+            </Select>
+          </Field>
+        )}
         {type === "SCRAP" && (
           <Field label="ตัดจากยอด">
             <Select name="from" defaultValue="" required>
@@ -108,6 +133,12 @@ export function StockActionForm({
         )}
         {(type === "SCRAP" || type === "COUNT_ADJUST") && (
           <Field label="เหตุผล">
+            <Input name="reason" maxLength={500} required />
+          </Field>
+        )}
+        {/* There is no Vendor table, so who and which claim go in the reason. */}
+        {(type === "VENDOR_SEND" || type === "VENDOR_RESOLVE") && (
+          <Field label="ผู้ขายหรือเลขอ้างอิง">
             <Input name="reason" maxLength={500} required />
           </Field>
         )}

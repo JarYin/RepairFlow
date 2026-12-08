@@ -124,7 +124,7 @@ async function stockOf(partId: string) {
 
 /** A Part holding `quantity` in the level. */
 async function stocked(
-  level: 'AVAILABLE' | 'QUARANTINE' | 'DEFECTIVE',
+  level: 'AVAILABLE' | 'QUARANTINE' | 'DEFECTIVE' | 'AT_VENDOR',
   quantity: number,
 ) {
   const part = await createPart();
@@ -133,12 +133,27 @@ async function stocked(
     quantity,
     level === 'AVAILABLE' ? 'AVAILABLE' : 'QUARANTINE',
   );
-  if (level === 'DEFECTIVE') {
+  if (level === 'DEFECTIVE' || level === 'AT_VENDOR') {
     const failed = await act(part.id, { type: 'INSPECT_FAIL', quantity });
     expect(failed.status).toBe(201);
   }
+  if (level === 'AT_VENDOR') {
+    const sent = await act(part.id, { ...send, quantity });
+    expect(sent.status).toBe(201);
+  }
   return part;
 }
+
+const send = {
+  type: 'VENDOR_SEND',
+  vendorAction: 'REPAIR',
+  reason: 'ร้านอะไหล่ A ใบส่ง 42',
+} as const;
+const resolve = {
+  type: 'VENDOR_RESOLVE',
+  vendorAction: 'REPAIRED',
+  reason: 'ร้านอะไหล่ A ใบส่ง 42',
+} as const;
 
 // Each way through the Actions, from a level holding 3.
 const WAYS = [
@@ -190,6 +205,30 @@ const WAYS = [
     after: { available: 1 },
     reason: 'ของหาย',
   },
+  ...(['RETURN', 'REPAIR'] as const).map((vendorAction) => ({
+    name: `VENDOR_SEND to ${vendorAction}`,
+    action: { ...send, vendorAction },
+    from: 'DEFECTIVE' as const,
+    to: 'AT_VENDOR' as const,
+    after: { defective: 1, atVendor: 2 },
+    reason: send.reason,
+  })),
+  ...(['REPLACED', 'REPAIRED'] as const).map((vendorAction) => ({
+    name: `VENDOR_RESOLVE as ${vendorAction}`,
+    action: { ...resolve, vendorAction },
+    from: 'AT_VENDOR' as const,
+    to: 'AVAILABLE' as const,
+    after: { atVendor: 1, available: 2 },
+    reason: resolve.reason,
+  })),
+  {
+    name: 'VENDOR_RESOLVE as CREDIT',
+    action: { ...resolve, vendorAction: 'CREDIT' },
+    from: 'AT_VENDOR',
+    to: 'EXTERNAL',
+    after: { atVendor: 1 },
+    reason: resolve.reason,
+  },
 ] as const;
 
 describe.each(WAYS)('$name', ({ action, from, to, after, reason }) => {
@@ -205,6 +244,7 @@ describe.each(WAYS)('$name', ({ action, from, to, after, reason }) => {
       from,
       to,
       quantity: 2,
+      vendorAction: 'vendorAction' in action ? action.vendorAction : null,
       reason,
       actor: 'Owner',
     });
@@ -250,6 +290,8 @@ describe('what an Action must say', () => {
   const adjust = { type: 'COUNT_ADJUST', quantity: 1, direction: 'INCREASE' };
   const scrap = { type: 'SCRAP', quantity: 1, from: 'QUARANTINE' };
   const defect = { type: 'MARK_DEFECTIVE', quantity: 1 };
+  const sent = { ...send, quantity: 1 };
+  const resolved = { ...resolve, quantity: 1 };
 
   it.each([
     ['a defect without its kind', defect],
@@ -265,6 +307,15 @@ describe('what an Action must say', () => {
       'an adjustment without a direction',
       { ...adjust, direction: undefined, reason: 'นับ' },
     ],
+    ['a send without saying what for', { ...sent, vendorAction: undefined }],
+    ['a send that is already resolved', { ...sent, vendorAction: 'REPAIRED' }],
+    [
+      'a resolution without an outcome',
+      { ...resolved, vendorAction: undefined },
+    ],
+    ['a resolution that is a send', { ...resolved, vendorAction: 'RETURN' }],
+    ['a send naming no Vendor', { ...sent, reason: undefined }],
+    ['a resolution with a blank reference', { ...resolved, reason: '   ' }],
     ['no quantity', { type: 'INSPECT_PASS', quantity: 0 }],
     ['half a Part', { type: 'INSPECT_PASS', quantity: 0.5 }],
     ['a movement that is not an Action', { type: 'ISSUE', quantity: 1 }],
@@ -299,23 +350,43 @@ describe('the queue', () => {
   }
 
   it.each([
-    ['INSPECT_PASS', { type: 'INSPECT_PASS' }],
+    ['INSPECT_PASS', 'QUARANTINE', { type: 'INSPECT_PASS' }],
     [
       'COUNT_ADJUST up',
+      'QUARANTINE',
       { type: 'COUNT_ADJUST', direction: 'INCREASE', reason: 'นับเจอเพิ่ม' },
     ],
-  ])('gets what %s puts on the shelf', async (_name, action) => {
-    const part = await stocked('QUARANTINE', 3);
+    ['a replacement', 'AT_VENDOR', { ...resolve, vendorAction: 'REPLACED' }],
+    ['a repair', 'AT_VENDOR', resolve],
+  ] as const)(
+    'gets what %s puts on the shelf',
+    async (_name, level, action) => {
+      const part = await stocked(level, 3);
+      await waitingFor(part.id, 2);
+
+      const response = await act(part.id, { ...action, quantity: 3 });
+
+      expect(response.status).toBe(201);
+      expect(response.body.stock).toMatchObject({ available: 1, reserved: 2 });
+      expect((await history(part.id)).items[0]).toMatchObject({
+        type: 'RESERVE',
+        quantity: 2,
+      });
+    },
+  );
+
+  it('keeps waiting when the Vendor gives only a credit', async () => {
+    const part = await stocked('AT_VENDOR', 3);
     await waitingFor(part.id, 2);
 
-    const response = await act(part.id, { ...action, quantity: 3 });
+    const response = await act(part.id, {
+      ...resolve,
+      vendorAction: 'CREDIT',
+      quantity: 3,
+    });
 
     expect(response.status).toBe(201);
-    expect(response.body.stock).toMatchObject({ available: 1, reserved: 2 });
-    expect((await history(part.id)).items[0]).toMatchObject({
-      type: 'RESERVE',
-      quantity: 2,
-    });
+    expect(response.body.stock).toEqual(levels({}));
   });
 });
 
@@ -325,13 +396,22 @@ const ACTIONS = [
   { type: 'INSPECT_FAIL', quantity: 1 },
   { type: 'SCRAP', quantity: 1, from: 'QUARANTINE', reason: 'แตก' },
   { type: 'COUNT_ADJUST', quantity: 1, direction: 'DECREASE', reason: 'หาย' },
+  { ...send, quantity: 1 },
+  { ...resolve, quantity: 1 },
 ];
 
-/** A Part with one on the shelf and one in Quarantine, so every Action can run. */
+const READY = { available: 1, quarantine: 1, defective: 1, atVendor: 1 };
+/** The movements `ready` takes to get there. */
+const READY_MOVEMENTS = 6;
+
+/** A Part with one in each level an Action takes from, so every Action can run. */
 async function ready() {
-  const part = await createPart();
+  const part = await stocked('AT_VENDOR', 1);
   await received(part.id, 1);
-  await received(part.id, 1, 'QUARANTINE');
+  await received(part.id, 2, 'QUARANTINE');
+  const failed = await act(part.id, { type: 'INSPECT_FAIL', quantity: 1 });
+  expect(failed.status).toBe(201);
+  expect(await stockOf(part.id)).toEqual(levels(READY));
   return part;
 }
 
@@ -348,7 +428,9 @@ describe.each(ACTIONS)('who may $type', (action) => {
     const response = await act(part.id, action, browsers[actor]);
 
     expect(response.status).toBe(status);
-    expect((await history(part.id)).total).toBe(status === 201 ? 3 : 2);
+    expect((await history(part.id)).total).toBe(
+      status === 201 ? READY_MOVEMENTS + 1 : READY_MOVEMENTS,
+    );
   });
 
   it('is not open to another Shop, which finds no such Part', async () => {
@@ -358,9 +440,7 @@ describe.each(ACTIONS)('who may $type', (action) => {
 
     expect(response.status).toBe(404);
     expect(response.body.code).toBe('NOT_FOUND');
-    expect(await stockOf(part.id)).toEqual(
-      levels({ available: 1, quarantine: 1 }),
-    );
-    expect((await history(part.id)).total).toBe(2);
+    expect(await stockOf(part.id)).toEqual(levels(READY));
+    expect((await history(part.id)).total).toBe(READY_MOVEMENTS);
   });
 });
