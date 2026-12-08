@@ -26,6 +26,8 @@ let other: TestShop;
 
 beforeAll(async () => {
   app = await createApp();
+  // Listening once, so requests made at the same time share one server.
+  await app.listen(0);
   admin = await adminClient();
   shop = await signUpShop(app);
   other = await signUpShop(app);
@@ -349,11 +351,14 @@ describe('cancelling at the same time as a RECEIPT', () => {
     const { part, order } = await halfSupplied();
 
     const holding = await holdOpen(app, shop.id, () =>
-      app.get(InventoryService).receive(owner(), part.id, {
-        quantity: 1,
-        to: 'AVAILABLE',
-        unitCostSatang: 130_000,
-      }),
+      app
+        .get(InventoryService)
+        .receive(
+          owner(),
+          part.id,
+          { quantity: 1, to: 'AVAILABLE', unitCostSatang: 130_000 },
+          randomUUID(),
+        ),
     );
     const cancelling = changeStatus(order.id, 'CANCELLED');
     await untilStockIsAwaited(admin);
