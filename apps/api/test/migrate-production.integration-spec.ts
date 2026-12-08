@@ -44,6 +44,10 @@ const MIGRATION_COUNT = (
 // and may create roles, which the first migration needs for app_tenant.
 const MIGRATION_ROLE = 'repairflow_test_migrator';
 
+// Each test creates a database and starts Node to migrate it, which can outlast the
+// default timeouts on a loaded machine.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 type Result = { code: number | null; output: string };
 
 // MIGRATION_DATABASE_URL is the only variable the script may use to find a database.
