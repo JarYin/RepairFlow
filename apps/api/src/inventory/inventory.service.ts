@@ -28,6 +28,13 @@ import { StockLedgerService } from './stock-ledger.service.js';
 
 export const MOVEMENT_PAGE_SIZE = 20;
 
+export interface ReservationLine {
+  partId: string;
+  quantity: number;
+  /** For a replacement: the MARK_DEFECTIVE of the Part it replaces. */
+  replacesMovementId?: string;
+}
+
 type PartRecord = typeof parts.$inferSelect;
 type LevelRecord = typeof stockLevels.$inferSelect;
 
@@ -183,6 +190,31 @@ export class InventoryService {
         return this.update(actor, partId, { unitCostSatang });
       },
     );
+  }
+
+  /**
+   * Reserves for a Work Order in the caller's transaction: each line takes what is
+   * Available and queues the rest. `short` says whether anything was queued.
+   *
+   * For other modules, so the permission check is the caller's. The caller also
+   * holds the Work Order's lock, which comes before the stock's.
+   */
+  async reserve(
+    actorUserId: string,
+    workOrderId: string,
+    lines: ReservationLine[],
+  ): Promise<{ short: boolean }> {
+    await this.ledger.lockLevels(lines.map((line) => line.partId));
+    let short = false;
+    for (const line of lines) {
+      const queued = await this.ledger.reserve({
+        ...line,
+        workOrderId,
+        actorUserId,
+      });
+      short ||= queued > 0;
+    }
+    return { short };
   }
 
   async movements(

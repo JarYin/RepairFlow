@@ -66,6 +66,7 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 - กราฟการเรียกต้องไม่มีวงจร และ CI บังคับด้วย dependency-cruiser
 - โมดูล import โมดูลอื่นได้จากไฟล์ที่อยู่ระดับบนสุดของโมดูลนั้นเท่านั้น ห้าม import จากโฟลเดอร์ย่อย เพราะ dependency-cruiser จะมองไม่เห็นวงจรที่ผ่านเส้นทางแบบนั้น
 - `work-orders` ต้องรู้ Outstanding Balance ก่อนเปลี่ยนเป็น Delivered แต่ `payments` อยู่สูงกว่าในกราฟ จึงให้ `work-orders` ประกาศ port และให้ `payments` เป็นผู้ implement
+- `inventory` ต้องบอกคนที่รอของเมื่อจัดสรรจากคิว แต่ผู้รับขึ้นกับ Work Order จึงให้ `inventory` ประกาศ port (`AllocationListener`) และให้ `work-orders` เป็นผู้ implement
 
 ## Tenancy และการเข้าถึงฐานข้อมูล
 
@@ -230,6 +231,7 @@ RETURNING level.taken;
 - จองเท่าที่มี ถ้า `taken` น้อยกว่าที่ขอ ให้ส่วนที่ขาดเข้าคิว Part Request
 - Issue ตัดจากยอดจองของ Work Order นั้นเท่านั้น งานอื่นจึงแย่งไม่ได้
 - คิวจัดสรรตามลำดับก่อนหลัง และ Owner ปรับลำดับได้
+- ทุก movement ที่เพิ่ม Available จัดสรรให้คิวใน transaction เดียวกัน หัวคิวได้เท่าที่มีก่อน จึงไม่มี Part ใดที่มีทั้ง Available และ Part Request ที่ `QUEUED`
 
 ### อะไหล่เสีย
 

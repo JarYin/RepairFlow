@@ -281,6 +281,14 @@ export class UsersService {
       .orderBy(asc(users.displayName));
   }
 
+  async activeOwnerIds(): Promise<string[]> {
+    const rows = await this.database.tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.role, 'OWNER'), eq(users.status, 'ACTIVE')));
+    return rows.map((row) => row.id);
+  }
+
   async displayNames(ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
     const rows = await this.database.tx
