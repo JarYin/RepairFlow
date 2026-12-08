@@ -14,7 +14,7 @@
 
 โค้ดเสร็จครบทุกข้อและเทสต์ผ่านในเครื่อง ([`part-queue.integration-spec.ts`](../../../apps/api/test/part-queue.integration-spec.ts)) ลองหน้าจอจริงด้วยเบราว์เซอร์บนฐานข้อมูลทดสอบแล้ว (ใส่ Part Request ด้วย SQL เพราะยังไม่มี route จอง) ยังไม่ได้ merge ขึ้น production และ deploy ตาม Definition of Done และยังไม่ได้เพิ่ม Playwright E2E ไม่มี migration ใหม่
 
-เปลี่ยน `**Status:**` เป็น `ready-for-human` เพราะการเลื่อนลำดับกำหนดว่าใครได้อะไหล่ก่อน ควรให้เจ้าของโปรเจกต์อ่านก่อน merge
+เปลี่ยน `**Status:**` เป็น `ready-for-human` เพราะที่เหลือคือ merge, deploy และตรวจบน production ซึ่งต้องให้เจ้าของโปรเจกต์ทำ ตารางตั๋วใน spec ยังเขียน `ready-for-agent`
 
 สิ่งที่ตัดสินเพิ่มระหว่างทำ:
 
