@@ -97,6 +97,20 @@ describe('module graph rules', { timeout: 60_000 }, () => {
     expect(exitCode).not.toBe(0);
   });
 
+  // Every module may write a Notification or an Audit Log, so neither may call back.
+  it.each(['notifications', 'audit-logs'])(
+    'fails when %s calls another module',
+    (leaf) => {
+      const { exitCode, output } = depcruiseTree({
+        'src/users/users.service.ts': `export class UsersService {}\n`,
+        [`src/${leaf}/${leaf}.service.ts`]: `import { UsersService } from '../users/users.service.js';\nexport const used = new UsersService();\n`,
+      });
+
+      expect(output).toContain('no-calls-from-leaf-modules');
+      expect(exitCode).not.toBe(0);
+    },
+  );
+
   // An import the cruiser cannot follow is an edge it cannot see in a cycle.
   it('fails when a relative import cannot be resolved', () => {
     const { exitCode, output } = depcruiseTree({

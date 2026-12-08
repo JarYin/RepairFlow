@@ -4,8 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiFailure } from "./api";
 import { loginPath } from "./session";
 
-/** GETs `path`, again after `reload`. A session that has ended goes to login. */
-export function useLoad<T>(path: string) {
+/**
+ * GETs `path`, again after `reload` or when `refreshOn` changes. A session that has
+ * ended goes to login.
+ */
+export function useLoad<T>(path: string, refreshOn?: string) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<unknown>();
   const [version, setVersion] = useState(0);
@@ -30,7 +33,7 @@ export function useLoad<T>(path: string) {
     return () => {
       current = false;
     };
-  }, [path, version]);
+  }, [path, version, refreshOn]);
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
   return { data, error, reload, setData };

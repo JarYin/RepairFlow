@@ -254,3 +254,18 @@ test("the Owner keeps the Part list and staff read the stock levels", async ({
     technician.getByRole("button", { name: /^แก้ไข/ }),
   ).toHaveCount(0);
 });
+
+// Nothing a browser can do writes a Notification yet, so the list is empty here.
+test("the Notifications menu asks again when the tab comes back", async ({
+  browser,
+}) => {
+  const { page } = await signUp(browser);
+  await page.getByRole("link", { name: "Notifications" }).click();
+  await expect(page.getByText("ยังไม่มี Notification")).toBeVisible();
+
+  const again = page.waitForRequest("**/api/notifications/unread-count");
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await again;
+});
