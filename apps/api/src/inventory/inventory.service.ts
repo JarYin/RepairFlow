@@ -6,6 +6,7 @@ import type {
   Part,
   ReceiveStockRequest,
   ReturnPartsRequest,
+  StockActionRequest,
   StockMovementListQuery,
   StockMovementPage,
   UpdatePartRequest,
@@ -31,6 +32,7 @@ import { apiError } from '../errors.js';
 import { containing } from '../like.js';
 import { UsersService } from '../users/users.service.js';
 import {
+  canActOnStock,
   canManageParts,
   canReceiveStock,
   canSeeCost,
@@ -71,6 +73,34 @@ const toPart = (actor: Actor, part: PartRecord, level: LevelRecord): Part => ({
     atVendor: level.atVendor,
   },
 });
+
+/** The levels an Action moves between, and what its type records besides. */
+function movementOf(action: StockActionRequest) {
+  switch (action.type) {
+    case 'MARK_DEFECTIVE':
+      return {
+        from: 'AVAILABLE',
+        to: 'QUARANTINE',
+        defectReason: action.defectReason,
+      } as const;
+    case 'INSPECT_PASS':
+      return { from: 'QUARANTINE', to: 'AVAILABLE' } as const;
+    case 'INSPECT_FAIL':
+      return { from: 'QUARANTINE', to: 'DEFECTIVE' } as const;
+    case 'SCRAP':
+      return {
+        from: action.from,
+        to: 'EXTERNAL',
+        reason: action.reason,
+      } as const;
+    case 'COUNT_ADJUST': {
+      const { direction, reason } = action;
+      return direction === 'INCREASE'
+        ? ({ from: 'EXTERNAL', to: 'AVAILABLE', reason } as const)
+        : ({ from: 'AVAILABLE', to: 'EXTERNAL', reason } as const);
+    }
+  }
+}
 
 /** What an Audit Log keeps of a Part. */
 const recorded = ({ name, unitCostSatang, unitPriceSatang }: PartRecord) => ({
@@ -210,6 +240,42 @@ export class InventoryService {
         return this.update(actor, partId, { unitCostSatang });
       },
     );
+  }
+
+  /** One of the Owner's Actions on a Part's stock, apart from RECEIPT. */
+  async act(
+    actor: Actor,
+    partId: string,
+    action: StockActionRequest,
+  ): Promise<Part> {
+    forbidUnless(canActOnStock(actor.role));
+    await this.ledger.move({
+      type: action.type,
+      partId,
+      quantity: action.quantity,
+      actorUserId: actor.userId,
+      ...movementOf(action),
+      // A defective Part is recorded at what it cost the Shop.
+      ...(action.type === 'MARK_DEFECTIVE' && {
+        unitCostSatang: await this.lockedUnitCost(partId),
+      }),
+    });
+    return this.find(actor, partId);
+  }
+
+  /** The level is locked first, so a RECEIPT cannot change the cost meanwhile. */
+  private async lockedUnitCost(partId: string): Promise<number> {
+    await this.ledger.lockLevels([partId]);
+    const [{ unitCostSatang }] = await this.database.tx
+      .select({ unitCostSatang: parts.unitCostSatang })
+      .from(parts)
+      .where(eq(parts.id, partId));
+    return unitCostSatang;
+  }
+
+  private async find(actor: Actor, partId: string): Promise<Part> {
+    const [row] = await this.withLevels().where(eq(parts.id, partId));
+    return toPart(actor, row.parts, row.stock_levels);
   }
 
   /**

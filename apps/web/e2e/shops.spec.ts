@@ -308,3 +308,64 @@ test("the Notifications menu asks again when the tab comes back", async ({
   );
   await again;
 });
+
+test("the Owner works on a Part's stock from the Actions menu", async ({
+  browser,
+}) => {
+  const { page } = await signUp(browser);
+  await page.goto("/parts");
+  await page.getByRole("button", { name: "+ Part" }).click();
+  await page.getByLabel("ชื่อ Part").fill("Screen i13");
+  await page.getByLabel("ต้นทุนต่อชิ้น (บาท)").fill("1200");
+  await page.getByLabel("ราคาขาย (บาท)").fill("2500");
+  await page.getByRole("button", { name: "บันทึก" }).click();
+
+  const row = page.getByRole("row", { name: /Screen i13/ });
+  // Available, Quarantine and Defective of the Part.
+  const levels = async (available: number, quarantine: number, bad: number) => {
+    await expect(row.getByRole("cell").nth(1)).toHaveText(String(available));
+    await expect(row.getByRole("cell").nth(3)).toHaveText(String(quarantine));
+    await expect(row.getByRole("cell").nth(4)).toHaveText(String(bad));
+  };
+  const act = async (type: string, fill: () => Promise<unknown>) => {
+    await row.getByLabel("Actions Screen i13").click();
+    await row.getByRole("button", { name: new RegExp(`^${type}`) }).click();
+    await fill();
+    await page.getByRole("button", { name: "บันทึก" }).click();
+  };
+  const quantity = (value: string) => page.getByLabel("จำนวน").fill(value);
+
+  await act("COUNT_ADJUST", async () => {
+    await quantity("3");
+    await page.getByLabel("ปรับยอด Available").selectOption("INCREASE");
+    await page.getByLabel("เหตุผล").fill("นับเจอเพิ่ม");
+  });
+  await levels(3, 0, 0);
+  await act("MARK_DEFECTIVE", async () => {
+    await quantity("2");
+    await page.getByLabel("สาเหตุที่เสีย").selectOption("DOA");
+  });
+  await levels(1, 2, 0);
+  await act("INSPECT_PASS", () => quantity("1"));
+  await levels(2, 1, 0);
+  await act("INSPECT_FAIL", () => quantity("1"));
+  await levels(2, 0, 1);
+
+  // More than there is: refused, and the form stays to be corrected.
+  const scrap = async (value: string) => {
+    await quantity(value);
+    await page.getByLabel("ตัดจากยอด").selectOption("DEFECTIVE");
+    await page.getByLabel("เหตุผล").fill("จอแตก");
+  };
+  await act("SCRAP", () => scrap("2"));
+  await expect(page.getByText("ยอดอะไหล่ไม่พอ")).toBeVisible();
+  await quantity("1");
+  await page.getByRole("button", { name: "บันทึก" }).click();
+  await levels(2, 0, 0);
+
+  await page.getByRole("link", { name: "Stock Movements" }).click();
+  await expect(page.getByRole("row", { name: /SCRAP/ })).toContainText("จอแตก");
+  await expect(page.getByRole("row", { name: /MARK_DEFECTIVE/ })).toContainText(
+    "DOA",
+  );
+});

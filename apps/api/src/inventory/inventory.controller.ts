@@ -12,10 +12,12 @@ import {
   createPartRequestSchema,
   partListQuerySchema,
   receiveStockRequestSchema,
+  stockActionRequestSchema,
   updatePartRequestSchema,
   type CreatePartRequest,
   type PartListQuery,
   type ReceiveStockRequest,
+  type StockActionRequest,
   type UpdatePartRequest,
 } from '@repairflow/contracts';
 import { CurrentActor, type Actor } from '../actor.js';
@@ -51,6 +53,15 @@ export class InventoryController {
     @IdempotencyKey() key: string,
   ) {
     return this.inventory.receive(actor, id, body, key);
+  }
+
+  @Post(':id/movements')
+  act(
+    @CurrentActor() actor: Actor,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(stockActionRequestSchema)) body: StockActionRequest,
+  ) {
+    return this.inventory.act(actor, id, body);
   }
 
   @Patch(':id')
