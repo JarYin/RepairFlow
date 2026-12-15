@@ -10,9 +10,26 @@ import {
   signupResponseSchema,
   useAccessLinkRequestSchema,
 } from './auth.js';
-import { apiErrorSchema } from './common.js';
+import { apiErrorSchema, idempotencyKeySchema } from './common.js';
 import { customerWithDevicesSchema } from './customers.js';
 import { healthResponseSchema } from './health.js';
+import {
+  createPartRequestSchema,
+  moveInQueueRequestSchema,
+  partListQuerySchema,
+  partSchema,
+  queuedPartRequestSchema,
+  receiveStockRequestSchema,
+  stockActionRequestSchema,
+  stockMovementListQuerySchema,
+  stockMovementPageSchema,
+  updatePartRequestSchema,
+} from './inventory.js';
+import {
+  notificationListQuerySchema,
+  notificationPageSchema,
+  unreadNotificationsSchema,
+} from './notifications.js';
 import {
   accessLinkSchema,
   invitedUserSchema,
@@ -21,6 +38,12 @@ import {
   updateUserRequestSchema,
   userSchema,
 } from './users.js';
+import {
+  issuePartsRequestSchema,
+  markPartsDefectiveRequestSchema,
+  returnPartsRequestSchema,
+  workOrderPartsSchema,
+} from './work-order-parts.js';
 import {
   assignTechnicianRequestSchema,
   changeStatusRequestSchema,
@@ -39,19 +62,23 @@ interface Operation {
   body?: z.ZodType;
   response?: z.ZodType;
   query?: z.ZodObject;
+  /** Requires an Idempotency-Key header. */
+  idempotent?: boolean;
 }
 
-function operation(path: string, { summary, status = 200, body, response, query }: Operation) {
+function operation(path: string, details: Operation) {
+  const { summary, status = 200, body, response, query, idempotent } = details;
   const params = [...path.matchAll(/\{(\w+)\}/g)].map((match) => match[1]);
   return {
     summary,
     ...(body && { requestBody: json(body) }),
-    ...((params.length > 0 || query) && {
+    ...((params.length > 0 || query || idempotent) && {
       requestParams: {
         ...(params.length > 0 && {
           path: z.object(Object.fromEntries(params.map((name) => [name, z.uuid()]))),
         }),
         ...(query && { query }),
+        ...(idempotent && { header: z.object({ 'Idempotency-Key': idempotencyKeySchema }) }),
       },
     }),
     responses: {
@@ -78,6 +105,17 @@ const ROUTES: [Method, string, Operation][] = [
   ['post', '/api/users/{id}/access-link', { summary: 'Issue a new invite or reset link', status: 201, response: accessLinkSchema }],
   ['get', '/api/users/technicians', { summary: 'Technicians who can be assigned', response: z.array(technicianSchema) }],
   ['get', '/api/customers', { summary: 'Search Customers by name or phone', query: z.object({ q: z.string().optional() }), response: z.array(customerWithDevicesSchema) }],
+  ['get', '/api/parts', { summary: 'Parts with their stock levels', query: partListQuerySchema, response: z.array(partSchema) }],
+  ['post', '/api/parts', { summary: 'Add a Part', status: 201, body: createPartRequestSchema, response: partSchema }],
+  ['patch', '/api/parts/{id}', { summary: 'Change a Part', body: updatePartRequestSchema, response: partSchema }],
+  ['post', '/api/parts/{id}/receipts', { summary: 'Receive stock of a Part', status: 201, body: receiveStockRequestSchema, response: partSchema, idempotent: true }],
+  ['post', '/api/parts/{id}/movements', { summary: "Mark defective, inspect, send to or resolve with the vendor, scrap or adjust a Part's stock", status: 201, body: stockActionRequestSchema, response: partSchema }],
+  ['get', '/api/stock-movements', { summary: 'Stock Movements, newest first', query: stockMovementListQuerySchema, response: stockMovementPageSchema }],
+  ['get', '/api/part-requests', { summary: 'Part Requests waiting for stock, by Part and queue order', response: z.array(queuedPartRequestSchema) }],
+  ['post', '/api/part-requests/{id}/move', { summary: "Move a Part Request one place in its Part's queue", status: 204, body: moveInQueueRequestSchema }],
+  ['get', '/api/notifications', { summary: "The caller's Notifications, newest first", query: notificationListQuerySchema, response: notificationPageSchema }],
+  ['get', '/api/notifications/unread-count', { summary: "How many of the caller's Notifications are unread", response: unreadNotificationsSchema }],
+  ['post', '/api/notifications/{id}/read', { summary: 'Mark a Notification as read', status: 204 }],
   ['get', '/api/work-orders', { summary: 'Search and filter Work Orders', query: workOrderListQuerySchema, response: workOrderPageSchema }],
   ['post', '/api/work-orders', { summary: 'Open a Work Order', status: 201, body: createWorkOrderRequestSchema, response: workOrderDetailSchema }],
   ['get', '/api/work-orders/{id}', { summary: 'One Work Order', response: workOrderDetailSchema }],
@@ -86,6 +124,10 @@ const ROUTES: [Method, string, Operation][] = [
   ['put', '/api/work-orders/{id}/repair-notes', { summary: 'Record the repair result', body: repairNotesRequestSchema, response: workOrderDetailSchema }],
   ['post', '/api/work-orders/{id}/images', { summary: 'Add a photo (raw image body)', status: 201, response: workOrderDetailSchema }],
   ['get', '/api/work-orders/{id}/images/{imageId}', { summary: 'Read a private photo' }],
+  ['get', '/api/work-orders/{id}/parts', { summary: 'Reservations and Part Requests of a Work Order', response: workOrderPartsSchema }],
+  ['post', '/api/work-orders/{id}/parts/issues', { summary: 'Issue reserved Parts, all lines or none', status: 201, body: issuePartsRequestSchema, response: workOrderPartsSchema, idempotent: true }],
+  ['post', '/api/work-orders/{id}/parts/returns', { summary: 'Return unused issued Parts to Available', status: 201, body: returnPartsRequestSchema, response: workOrderPartsSchema }],
+  ['post', '/api/work-orders/{id}/parts/defects', { summary: 'Quarantine issued Parts found defective, and reserve replacements', status: 201, body: markPartsDefectiveRequestSchema, response: workOrderPartsSchema }],
 ];
 
 export function buildOpenApiDocument(): ReturnType<typeof createDocument> {

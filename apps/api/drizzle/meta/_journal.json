@@ -15,6 +15,27 @@
       "when": 1796646657675,
       "tag": "0001_shops_users_work_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796740067972,
+      "tag": "0002_parts_and_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796742310029,
+      "tag": "0003_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796744015866,
+      "tag": "0004_idempotency_keys",
+      "breakpoints": true
     }
   ]
 }

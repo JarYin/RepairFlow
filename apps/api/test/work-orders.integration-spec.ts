@@ -3,13 +3,12 @@ import type { INestApplication } from '@nestjs/common';
 import type { WorkOrderStatus } from '@repairflow/contracts';
 import type { Client } from 'pg';
 import type { App } from 'supertest/types.js';
-import { hashPassword } from '../src/users/secrets.js';
 import {
   addStaff,
   adminClient,
   Browser,
   createApp,
-  PASSWORD,
+  customerBrowser,
   signUpShop,
   type TestShop,
 } from './support.js';
@@ -36,28 +35,6 @@ let shop: TestShop;
 let other: TestShop;
 let technicianId: string;
 const browsers = {} as Record<ActorName, Browser>;
-
-// Customer accounts arrive in Sprint 4, so there is no route that makes one yet.
-async function customerBrowser(shop: TestShop): Promise<Browser> {
-  const customerId = randomUUID();
-  await admin.query(
-    `INSERT INTO customers (shop_id, id, name) VALUES ($1, $2, 'portal')`,
-    [shop.id, customerId],
-  );
-  await admin.query(
-    `INSERT INTO users (shop_id, role, login_id, display_name, password_hash, customer_id, status)
-     VALUES ($1, 'CUSTOMER', '0800000000', 'ลูกค้า', $2, $3, 'ACTIVE')`,
-    [shop.id, await hashPassword(PASSWORD), customerId],
-  );
-  const browser = new Browser(app);
-  const response = await browser.post('/api/auth/login', {
-    shopSlug: shop.slug,
-    loginId: '0800000000',
-    password: PASSWORD,
-  });
-  expect(response.status).toBe(200);
-  return browser;
-}
 
 const newWorkOrder = () => ({
   customer: { name: 'สมชาย', phone: '0812345678' },
@@ -95,7 +72,7 @@ beforeAll(async () => {
     receptionist: (await addStaff(app, shop, 'RECEPTIONIST')).browser,
     technician: technician.browser,
     otherTechnician: (await addStaff(app, shop, 'TECHNICIAN')).browser,
-    customer: await customerBrowser(shop),
+    customer: await customerBrowser(app, admin, shop),
     otherShop: other.owner,
     anonymous: new Browser(app),
   });

@@ -21,6 +21,12 @@ const isRepairer = (actor: Actor, order: Assignable) =>
   actor.role === 'OWNER' ||
   (actor.role === 'TECHNICIAN' && order.technicianUserId === actor.userId);
 
+// Issuing also needs the Work Order to be IN_PROGRESS, which the service checks apart
+// so that the answer says why.
+export const canIssueParts = isRepairer;
+// RETURN_UNUSED and MARK_DEFECTIVE of an issued Part. The service checks the status.
+export const canTakeBackParts = isRepairer;
+
 export const mayMake = (
   actor: Actor,
   order: Assignable,
@@ -31,11 +37,14 @@ export const mayMake = (
 export function allowedStatuses(
   actor: Actor,
   order: Assignable,
+  { waitingForParts = false } = {},
 ): WorkOrderStatus[] {
   return Object.entries(TRANSITIONS[order.status])
     .filter(
-      ([, transition]) =>
-        transition.trigger === 'manual' && mayMake(actor, order, transition),
+      ([to, transition]) =>
+        transition.trigger === 'manual' &&
+        mayMake(actor, order, transition) &&
+        !(waitingForParts && to === 'IN_PROGRESS'),
     )
     .map(([status]) => status as WorkOrderStatus);
 }

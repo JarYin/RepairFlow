@@ -26,6 +26,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { DatabaseService } from '../database/database.service.js';
 import { apiError } from '../errors.js';
+import { InventoryService } from '../inventory/inventory.service.js';
 import { containing } from '../like.js';
 import { UsersService } from '../users/users.service.js';
 import { TRANSITIONS } from './transitions.js';
@@ -66,6 +67,7 @@ export class WorkOrdersService {
     private readonly customers: CustomersService,
     private readonly users: UsersService,
     private readonly auditLogs: AuditLogsService,
+    private readonly inventory: InventoryService,
   ) {}
 
   async open(
@@ -187,15 +189,31 @@ export class WorkOrdersService {
     }));
   }
 
-  /** 404 also for another Shop's Work Order, which RLS does not let us see. */
+  /**
+   * 404 also for another Shop's Work Order, which RLS does not let us see.
+   *
+   * The lock is not FOR UPDATE, which would also stop rows that only point at the Work
+   * Order. A RECEIPT writes such rows while it holds stock that the holder of this
+   * lock may be waiting for, so the two would deadlock.
+   */
   async find(id: string, { lock = false } = {}): Promise<WorkOrderRecord> {
     const query = this.database.tx
       .select()
       .from(workOrders)
       .where(eq(workOrders.id, id));
-    const [order] = await (lock ? query.for('update') : query);
+    const [order] = await (lock ? query.for('no key update') : query);
     if (!order) throw apiError(404, 'NOT_FOUND', 'ไม่พบ Work Order');
     return order;
+  }
+
+  /** The number of each of these Work Orders, by id. */
+  async numbers(ids: string[]): Promise<Map<string, number>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.database.tx
+      .select({ id: workOrders.id, number: workOrders.number })
+      .from(workOrders)
+      .where(inArray(workOrders.id, ids));
+    return new Map(rows.map((row) => [row.id, row.number]));
   }
 
   async detail(actor: Actor, id: string): Promise<WorkOrderDetail> {
@@ -223,6 +241,7 @@ export class WorkOrdersService {
       .where(eq(workOrderImages.workOrderId, id))
       .orderBy(asc(workOrderImages.createdAt));
     const [summary] = await this.summaries([row]);
+    const waitingForParts = await this.waitingForParts(row);
 
     return {
       ...summary,
@@ -237,13 +256,22 @@ export class WorkOrdersService {
         changedAt: entry.changedAt!.toISOString(),
       })),
       images,
+      waitingForParts,
       allowed: {
-        statuses: allowedStatuses(actor, row),
+        statuses: allowedStatuses(actor, row, { waitingForParts }),
         assignTechnician: canAssignTechnician(actor, row),
         editRepairNotes: canEditRepairNotes(actor, row),
         addImage: canAddImage(actor, row),
       },
     };
+  }
+
+  /** Waiting for parts that have not all arrived, so the repair cannot carry on. */
+  private async waitingForParts(order: WorkOrderRecord): Promise<boolean> {
+    return (
+      order.status === 'WAITING_FOR_PARTS' &&
+      (await this.inventory.hasQueuedRequest(order.id))
+    );
   }
 
   async changeStatus(
@@ -266,6 +294,11 @@ export class WorkOrdersService {
     if (to === 'CANCELLED' && !reason) {
       throw apiError(400, 'REASON_REQUIRED', 'การยกเลิกต้องระบุเหตุผล');
     }
+    // AC-20. Only the Work Order's lock holder queues for it, so none can be added
+    // after this check.
+    if (to === 'IN_PROGRESS' && (await this.waitingForParts(order))) {
+      throw apiError(409, 'PARTS_QUEUED', 'ซ่อมต่อไม่ได้เพราะรออะไหล่');
+    }
 
     await this.database.tx
       .update(workOrders)
@@ -275,6 +308,10 @@ export class WorkOrdersService {
       })
       .where(eq(workOrders.id, id));
     await this.addHistory(actor, id, order.status, to, reason);
+    // The repair is over either way, so its unused stock goes to who is waiting.
+    if (to === 'CANCELLED' || to === 'COMPLETED') {
+      await this.inventory.release(actor.userId, id);
+    }
     await this.record(actor, id, 'work_order.status_changed', {
       from: order.status,
       to,

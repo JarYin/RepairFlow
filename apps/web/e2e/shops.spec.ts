@@ -191,3 +191,210 @@ test("logging out and recovering the Owner with a recovery code", async ({
     page.getByRole("heading", { name: "Work Orders" }),
   ).toBeVisible();
 });
+
+test("the Owner keeps the Part list and staff read the stock levels", async ({
+  browser,
+}) => {
+  const { page: owner } = await signUp(browser);
+  const technician = await invite(browser, owner, "krit", "TECHNICIAN");
+
+  await owner.getByRole("link", { name: "Parts" }).click();
+  await expect(owner.getByText("ยังไม่มี Part")).toBeVisible();
+  for (const name of ["Screen i13", "Battery i13"]) {
+    await owner.getByRole("button", { name: "+ Part" }).click();
+    await owner.getByLabel("ชื่อ Part").fill(name);
+    await owner.getByLabel("ต้นทุนต่อชิ้น (บาท)").fill("1200.50");
+    await owner.getByLabel("ราคาขาย (บาท)").fill("2500");
+    await owner.getByRole("button", { name: "บันทึก" }).click();
+    await expect(
+      owner.getByRole("cell", { name, exact: true }),
+    ).toBeVisible();
+  }
+  const screen = owner.getByRole("row", { name: /Screen i13/ });
+  // Available, Reserved, Quarantine, Defective, At Vendor.
+  for (const column of [1, 2, 3, 4, 5]) {
+    await expect(screen.getByRole("cell").nth(column)).toHaveText("0");
+  }
+
+  await owner.getByRole("button", { name: "แก้ไข Screen i13" }).click();
+  await expect(owner.getByLabel("ต้นทุนต่อชิ้น (บาท)")).toHaveValue("1200.50");
+  await owner.getByLabel("ชื่อ Part").fill("Screen i14");
+  const change = owner.waitForRequest((request) => request.method() === "PATCH");
+  await owner.getByRole("button", { name: "บันทึก" }).click();
+  // Only what was edited, so an old cost in the form cannot replace a newer one.
+  expect((await change).postDataJSON()).toEqual({ name: "Screen i14" });
+  await expect(
+    owner.getByRole("cell", { name: "Screen i14", exact: true }),
+  ).toBeVisible();
+
+  // A name already taken is refused, and the form keeps what was typed.
+  await owner.getByRole("button", { name: "+ Part" }).click();
+  await owner.getByLabel("ชื่อ Part").fill("battery i13");
+  await owner.getByLabel("ต้นทุนต่อชิ้น (บาท)").fill("1");
+  await owner.getByLabel("ราคาขาย (บาท)").fill("1");
+  await owner.getByRole("button", { name: "บันทึก" }).click();
+  await expect(owner.getByRole("alert").first()).toHaveText(
+    "มี Part ชื่อนี้อยู่แล้ว",
+  );
+  await expect(owner.getByLabel("ชื่อ Part")).toHaveValue("battery i13");
+
+  // RECEIPT puts stock on the shelf, at the cost paid.
+  await owner.getByRole("button", { name: "ยกเลิก" }).click();
+  await owner.getByRole("button", { name: "RECEIPT" }).click();
+  await owner
+    .getByRole("combobox", { name: /^Part/ })
+    .selectOption({ label: "Screen i14" });
+  await expect(owner.getByLabel("ต้นทุนต่อชิ้น (บาท)")).toHaveValue("1200.50");
+  await owner.getByLabel("จำนวน").fill("3");
+  await owner.getByLabel("ต้นทุนต่อชิ้น (บาท)").fill("1300");
+  // The answer is lost on the way back, after the API has saved. Pressing save again
+  // sends the same Idempotency-Key, so the stock is not received twice.
+  await owner.route(
+    "**/receipts",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await owner.getByRole("button", { name: "บันทึก" }).click();
+  await expect(owner.getByRole("alert").first()).toHaveText(
+    "ติดต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่",
+  );
+  await owner.getByRole("button", { name: "บันทึก" }).click();
+  const restocked = owner.getByRole("row", { name: /Screen i14/ });
+  await expect(restocked.getByRole("cell").nth(1)).toHaveText("3");
+
+  await owner.getByRole("link", { name: "Stock Movements" }).click();
+  const received = owner.getByRole("row", { name: /RECEIPT/ });
+  await expect(received).toContainText("ภายนอก → Available");
+  await expect(received).toContainText("Screen i14");
+  await expect(received).toContainText("1300.00");
+
+  await technician.goto("/parts");
+  await expect(
+    technician.getByRole("button", { name: "RECEIPT" }),
+  ).toHaveCount(0);
+  await expect(
+    technician.getByRole("link", { name: "Stock Movements" }),
+  ).toHaveCount(0);
+  await technician.getByLabel("ค้นหา").fill("screen");
+  await technician.getByRole("button", { name: "ค้นหา" }).click();
+  await expect(
+    technician.getByRole("cell", { name: "Screen i14", exact: true }),
+  ).toBeVisible();
+  await expect(
+    technician.getByRole("cell", { name: "Battery i13", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    technician.getByRole("button", { name: "+ Part" }),
+  ).toHaveCount(0);
+  await expect(
+    technician.getByRole("button", { name: /^แก้ไข/ }),
+  ).toHaveCount(0);
+});
+
+// Nothing a browser can do writes a Notification yet, so the list is empty here.
+test("the Notifications menu asks again when the tab comes back", async ({
+  browser,
+}) => {
+  const { page } = await signUp(browser);
+  await page.getByRole("link", { name: "Notifications" }).click();
+  await expect(page.getByText("ยังไม่มี Notification")).toBeVisible();
+
+  const again = page.waitForRequest("**/api/notifications/unread-count");
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await again;
+});
+
+test("the Owner works on a Part's stock from the Actions menu", async ({
+  browser,
+}) => {
+  const { page } = await signUp(browser);
+  await page.goto("/parts");
+  await page.getByRole("button", { name: "+ Part" }).click();
+  await page.getByLabel("ชื่อ Part").fill("Screen i13");
+  await page.getByLabel("ต้นทุนต่อชิ้น (บาท)").fill("1200");
+  await page.getByLabel("ราคาขาย (บาท)").fill("2500");
+  await page.getByRole("button", { name: "บันทึก" }).click();
+
+  const row = page.getByRole("row", { name: /Screen i13/ });
+  // Available, Quarantine, Defective and At Vendor of the Part.
+  const levels = async (
+    available: number,
+    quarantine: number,
+    bad: number,
+    atVendor = 0,
+  ) => {
+    await expect(row.getByRole("cell").nth(1)).toHaveText(String(available));
+    await expect(row.getByRole("cell").nth(3)).toHaveText(String(quarantine));
+    await expect(row.getByRole("cell").nth(4)).toHaveText(String(bad));
+    await expect(row.getByRole("cell").nth(5)).toHaveText(String(atVendor));
+  };
+  const act = async (type: string, fill: () => Promise<unknown>) => {
+    await row.getByLabel("Actions Screen i13").click();
+    await row.getByRole("button", { name: new RegExp(`^${type}`) }).click();
+    await fill();
+    await page.getByRole("button", { name: "บันทึก" }).click();
+  };
+  const quantity = (value: string) => page.getByLabel("จำนวน").fill(value);
+
+  await act("COUNT_ADJUST", async () => {
+    await quantity("3");
+    await page.getByLabel("ปรับยอด Available").selectOption("INCREASE");
+    await page.getByLabel("เหตุผล").fill("นับเจอเพิ่ม");
+  });
+  await levels(3, 0, 0);
+  await act("MARK_DEFECTIVE", async () => {
+    await quantity("2");
+    await page.getByLabel("สาเหตุที่เสีย").selectOption("DOA");
+  });
+  await levels(1, 2, 0);
+  await act("INSPECT_PASS", () => quantity("1"));
+  await levels(2, 1, 0);
+  await act("INSPECT_FAIL", () => quantity("1"));
+  await levels(2, 0, 1);
+  await act("VENDOR_SEND", async () => {
+    await quantity("1");
+    await page.getByLabel("ส่งไปเพื่อ").selectOption("REPAIR");
+    await page.getByLabel("ผู้ขายหรือเลขอ้างอิง").fill("ร้านอะไหล่ A #42");
+  });
+  await levels(2, 0, 0, 1);
+  await act("VENDOR_RESOLVE", async () => {
+    await quantity("1");
+    await page.getByLabel("ผลจากผู้ขาย").selectOption("REPAIRED");
+    await page.getByLabel("ผู้ขายหรือเลขอ้างอิง").fill("ร้านอะไหล่ A #42");
+  });
+  await levels(3, 0, 0);
+  // One more broken one, for Scrap below.
+  await act("MARK_DEFECTIVE", async () => {
+    await quantity("1");
+    await page.getByLabel("สาเหตุที่เสีย").selectOption("STORE_DAMAGE");
+  });
+  await levels(2, 1, 0);
+  await act("INSPECT_FAIL", () => quantity("1"));
+  await levels(2, 0, 1);
+
+  // More than there is: refused, and the form stays to be corrected.
+  const scrap = async (value: string) => {
+    await quantity(value);
+    await page.getByLabel("ตัดจากยอด").selectOption("DEFECTIVE");
+    await page.getByLabel("เหตุผล").fill("จอแตก");
+  };
+  await act("SCRAP", () => scrap("2"));
+  await expect(page.getByText("ยอดอะไหล่ไม่พอ")).toBeVisible();
+  await quantity("1");
+  await page.getByRole("button", { name: "บันทึก" }).click();
+  await levels(2, 0, 0);
+
+  await page.getByRole("link", { name: "Stock Movements" }).click();
+  await expect(page.getByRole("row", { name: /SCRAP/ })).toContainText("จอแตก");
+  await expect(
+    page.getByRole("row", { name: /MARK_DEFECTIVE.*DOA/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("row", { name: /VENDOR_SEND/ })).toContainText(
+    "REPAIR · ร้านอะไหล่ A #42",
+  );
+});

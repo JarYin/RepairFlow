@@ -4,14 +4,13 @@ import { sql } from 'drizzle-orm';
 import { Client, Pool } from 'pg';
 import { DatabaseModule } from '../src/database/database.module.js';
 import { DatabaseService } from '../src/database/database.service.js';
+import { ADMIN_URL, APP_TENANT_URL } from './database-urls.js';
 
 // Hard-coded to the Postgres in compose.yaml, and never read from the environment,
 // so these tests cannot reach Neon by accident. It logs in as app_tenant because
 // superusers skip RLS entirely and would make every assertion below meaningless.
-const APP_TENANT_URL = 'postgres://app_tenant@127.0.0.1:5432/repairflow';
 
 // Creates the table below, which app_tenant cannot do. Same local Postgres, same rule.
-const ADMIN_URL = 'postgres://postgres@127.0.0.1:5432/repairflow';
 
 // The SQLSTATE Postgres raises when a row fails a policy's WITH CHECK.
 const INSUFFICIENT_PRIVILEGE = '42501';

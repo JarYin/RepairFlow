@@ -40,6 +40,15 @@ module.exports = {
       to: { path: '[.]tables[.]ts$', pathNot: '^src/$1/' },
     },
     {
+      name: 'no-calls-from-leaf-modules',
+      comment:
+        'audit-logs and notifications call no other module (docs/architecture.md). ' +
+        'They sit under every module that writes through them. database is plumbing.',
+      severity: 'error',
+      from: { path: '^src/(audit-logs|notifications)/' },
+      to: { path: '^src/[^/]+/', pathNot: '^src/($1|database)/' },
+    },
+    {
       name: 'no-unresolvable-import',
       comment: 'An import that cannot be followed is an edge the cycle rules cannot see.',
       severity: 'error',

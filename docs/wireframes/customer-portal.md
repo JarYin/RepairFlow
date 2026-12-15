@@ -40,7 +40,6 @@ Customer ที่มี User ใช้ติดตามงานและต�
 ```text
 |  Approve, Available enough     -> Status: IN_PROGRESS
 |  Approve, Available not enough -> Status: WAITING_FOR_PARTS
-|     [ยังไม่ตัดสิน Q7] AC-16: จองบางส่วนหรือเข้าคิวทั้งหมด Customer เห็นสถานะเดียวกัน
 |  Reject                        -> Status: DIAGNOSING, decision kept in history
 |  Failed / expired / already answered -> error, nothing changed
 ```
@@ -82,8 +81,6 @@ AC-03, AC-04, AC-05, AC-06, AC-09, AC-12, AC-13, AC-14, AC-15, AC-16, AC-17, AC-
 |---|---|---|
 | [ยังไม่ตัดสิน Q5] | AC-18, AC-26 | ข้อความและสถานะหลังปฏิเสธ Quotation เพิ่มเติม |
 | [ยังไม่ตัดสิน Q6] | AC-27 | ถ้าคำตอบคือต้องเกิด หน้านี้ต้องบันทึกว่า Customer รับทราบ Notification แล้ว |
-| [ยังไม่ตัดสิน Q7] | AC-16 | ไม่เปลี่ยนสิ่งที่หน้านี้แสดง เพราะหน้านี้ไม่แสดงจำนวนที่จอง |
-| [ยังไม่ตัดสิน Q9] | AC-27 | ไม่เปลี่ยนสิ่งที่หน้านี้แสดง เพราะ Customer ไม่เห็นยอด Reserved |
 
 ## เรื่องที่เอกสารยังไม่ได้กำหนด
 

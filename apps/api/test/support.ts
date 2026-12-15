@@ -6,6 +6,10 @@ import request, { type Response } from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
+import { DatabaseService } from '../src/database/database.service.js';
+import { StockLedgerService } from '../src/inventory/stock-ledger.service.js';
+import { hashPassword } from '../src/users/secrets.js';
+import { ADMIN_URL } from './database-urls.js';
 
 export const ORIGIN = 'http://web.test';
 export const PASSWORD = 'correct horse battery';
@@ -13,7 +17,7 @@ export const PASSWORD = 'correct horse battery';
 /** For arranging what the API has no route for. A superuser, so it skips RLS. */
 export async function adminClient(): Promise<Client> {
   const admin = new Client({
-    connectionString: 'postgres://postgres@127.0.0.1:5432/repairflow',
+    connectionString: ADMIN_URL,
   });
   await admin.connect();
   return admin;
@@ -38,19 +42,25 @@ export class Browser {
 
   constructor(private readonly app: INestApplication<App>) {}
 
+  /** A header given as `undefined` is not sent at all. */
   async send(
     method: 'get' | 'post' | 'put' | 'patch',
     path: string,
     body?: object | Buffer,
-    headers: Record<string, string> = {},
+    headers: Record<string, string | undefined> = {},
   ): Promise<Response> {
     const call = request(this.app.getHttpServer())[method](path);
     const defaults: Record<string, string> = {
       origin: ORIGIN,
       cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '),
       'x-csrf-token': this.cookies.get('rf_csrf') ?? '',
+      // A new thing to do each time, as a freshly opened form would be. Routes that
+      // do not take the header ignore it.
+      ...(method === 'post' && { 'idempotency-key': randomUUID() }),
     };
-    call.set({ ...defaults, ...headers });
+    for (const [name, value] of Object.entries({ ...defaults, ...headers })) {
+      if (value !== undefined) call.set(name, value);
+    }
     if (Buffer.isBuffer(body)) {
       // superagent would turn a Buffer into JSON for an unknown type.
       call.serialize((value) => value as never);
@@ -134,3 +144,119 @@ export async function addStaff(
   expect(accepted.status).toBe(200);
   return { browser, id: invited.body.user.id, loginId };
 }
+
+// Customer accounts arrive in Sprint 4, so there is no route that makes one yet.
+export async function customerBrowser(
+  app: INestApplication<App>,
+  admin: Client,
+  shop: TestShop,
+): Promise<Browser> {
+  const customerId = randomUUID();
+  await admin.query(
+    `INSERT INTO customers (shop_id, id, name) VALUES ($1, $2, 'portal')`,
+    [shop.id, customerId],
+  );
+  await admin.query(
+    `INSERT INTO users (shop_id, role, login_id, display_name, password_hash, customer_id, status)
+     VALUES ($1, 'CUSTOMER', '0800000000', 'ลูกค้า', $2, $3, 'ACTIVE')`,
+    [shop.id, await hashPassword(PASSWORD), customerId],
+  );
+  const browser = new Browser(app);
+  const response = await browser.post('/api/auth/login', {
+    shopSlug: shop.slug,
+    loginId: '0800000000',
+    password: PASSWORD,
+  });
+  expect(response.status).toBe(200);
+  return browser;
+}
+
+/** A Part with its levels and one Reservation. No route reserves until Sprint 4. */
+export async function seedStock(
+  admin: Client,
+  shopId: string,
+  workOrderId: string,
+): Promise<{ partId: string; reservationId: string }> {
+  const partId = randomUUID();
+  const reservationId = randomUUID();
+  await admin.query(
+    `INSERT INTO parts (shop_id, id, name, unit_cost_satang, unit_price_satang)
+     VALUES ($1, $2, 'จอ', 1, 2)`,
+    [shopId, partId],
+  );
+  await admin.query(
+    'INSERT INTO stock_levels (shop_id, part_id) VALUES ($1, $2)',
+    [shopId, partId],
+  );
+  await admin.query(
+    `INSERT INTO reservations (shop_id, id, work_order_id, part_id, quantity)
+     VALUES ($1, $2, $3, $4, 1)`,
+    [shopId, reservationId, workOrderId, partId],
+  );
+  return { partId, reservationId };
+}
+
+/** Where the Shop's stock levels disagree with its Stock Movements. */
+export const stockMismatches = (app: INestApplication<App>, shopId: string) =>
+  app
+    .get(DatabaseService)
+    .runInShopTransaction(shopId, () =>
+      app.get(StockLedgerService).mismatches(),
+    );
+
+/** Call after anything that moves stock, whether it succeeded or not. */
+export async function expectStockToBalance(
+  app: INestApplication<App>,
+  shopId: string,
+): Promise<void> {
+  expect(await stockMismatches(app, shopId)).toEqual([]);
+}
+
+/** Does `work` in a transaction that stays open, with its locks, until `commit`. */
+export async function holdOpen<T>(
+  app: INestApplication<App>,
+  shopId: string,
+  work: () => Promise<T>,
+) {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let report!: (result: T) => void;
+  const worked = new Promise<T>((resolve) => (report = resolve));
+  const done = app
+    .get(DatabaseService)
+    .runInShopTransaction(shopId, async () => {
+      report(await work());
+      await released;
+    });
+  const result = await Promise.race([worked, done.then(() => worked)]);
+  return {
+    result,
+    commit: () => {
+      release();
+      return done;
+    },
+  };
+}
+
+/** Until some other transaction is waiting for a lock, in a query like this. */
+const untilAwaited = (admin: Client, query: string) =>
+  vi.waitFor(
+    async () => {
+      const { rowCount } = await admin.query(
+        `SELECT 1 FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+            AND query LIKE $1`,
+        [query],
+      );
+      expect(rowCount).toBeGreaterThan(0);
+    },
+    { timeout: 4000 },
+  );
+
+/** Until some other transaction is waiting for a lock on the stock levels. */
+export const untilStockIsAwaited = (admin: Client) =>
+  untilAwaited(admin, '%stock_levels%');
+
+/** Until some other transaction is waiting to lock a Work Order. */
+export const untilWorkOrderIsAwaited = (admin: Client) =>
+  untilAwaited(admin, '%from "work_orders"%for no key update');

@@ -52,7 +52,7 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 | `users` | User, บทบาท, ลิงก์เชิญ, recovery codes | `shops`, `audit-logs` |
 | `auth` | ล็อกอิน, token, การตรวจ request | `users`, `shops`, `audit-logs` |
 | `customers` | Customer และ Device | `audit-logs` |
-| `inventory` | Part, ยอดตามสถานะ, Reservation, Issue, Part Request, Stock Movement | `notifications`, `audit-logs` |
+| `inventory` | Part, ยอดตามสถานะ, Reservation, Issue, Part Request, Stock Movement | `users`, `notifications`, `audit-logs` |
 | `work-orders` | Work Order, การเปลี่ยนสถานะ, Status History, รูปภาพ | `customers`, `users`, `inventory`, `notifications`, `audit-logs` |
 | `quotations` | Quotation และ Approval | `work-orders`, `inventory`, `notifications`, `audit-logs` |
 | `payments` | Payment และ Outstanding Balance | `quotations`, `audit-logs` |
@@ -66,6 +66,7 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 - กราฟการเรียกต้องไม่มีวงจร และ CI บังคับด้วย dependency-cruiser
 - โมดูล import โมดูลอื่นได้จากไฟล์ที่อยู่ระดับบนสุดของโมดูลนั้นเท่านั้น ห้าม import จากโฟลเดอร์ย่อย เพราะ dependency-cruiser จะมองไม่เห็นวงจรที่ผ่านเส้นทางแบบนั้น
 - `work-orders` ต้องรู้ Outstanding Balance ก่อนเปลี่ยนเป็น Delivered แต่ `payments` อยู่สูงกว่าในกราฟ จึงให้ `work-orders` ประกาศ port และให้ `payments` เป็นผู้ implement
+- `inventory` ต้องบอกคนที่รอของเมื่อจัดสรรจากคิว แต่ผู้รับขึ้นกับ Work Order จึงให้ `inventory` ประกาศ port (`AllocationListener`) และให้ `work-orders` เป็นผู้ implement
 
 ## Tenancy และการเข้าถึงฐานข้อมูล
 
@@ -167,7 +168,8 @@ stateDiagram-v2
     DELIVERED --> [*]
 ```
 
-- การยกเลิกต้องระบุเหตุผล และคืน Reservation ที่ยังไม่ถูกเบิกกลับเป็น Available
+- การยกเลิกต้องระบุเหตุผล
+- การยกเลิกและการเปลี่ยนเป็น COMPLETED คืน Reservation ที่ยังไม่ถูกเบิกกลับเป็น Available และยกเลิก Part Request ที่ค้าง
 - ทุกการเปลี่ยนสถานะเขียน Status History และ Audit Log ใน transaction เดียวกัน
 
 ## Quotation และ Approval
@@ -197,7 +199,7 @@ stateDiagram-v2
 |---|---|---|
 | `RECEIPT` | ภายนอก → Available หรือ Quarantine | จัดสรรให้ Part Request ตามคิวใน transaction เดียวกัน |
 | `RESERVE` | Available → Reserved | ตอนเกิด Approval |
-| `RELEASE` | Reserved → Available | ตอนยกเลิกงาน |
+| `RELEASE` | Reserved → Available | ตอนยกเลิกงาน หรือเปลี่ยนเป็น COMPLETED |
 | `ISSUE` | Reserved → งาน | บันทึกต้นทุนต่อหน่วย |
 | `RETURN_UNUSED` | งาน → Available | คืนของที่ไม่ได้ใช้ |
 | `MARK_DEFECTIVE` | Available หรืองาน → Quarantine | ต้องระบุ `STORE_DAMAGE`, `REPAIR_DAMAGE` หรือ `DOA` |
@@ -213,14 +215,23 @@ stateDiagram-v2
 ตัวอย่างการจอง:
 
 ```sql
-UPDATE stock_levels
-SET available = available - :qty, reserved = reserved + :qty
-WHERE shop_id = :shopId AND part_id = :partId AND available >= :qty;
+WITH level AS (
+  SELECT shop_id, part_id, LEAST(available, :qty) AS taken
+  FROM stock_levels
+  WHERE shop_id = :shopId AND part_id = :partId
+  FOR UPDATE
+)
+UPDATE stock_levels s
+SET available = s.available - level.taken, reserved = s.reserved + level.taken
+FROM level
+WHERE s.shop_id = level.shop_id AND s.part_id = level.part_id
+RETURNING level.taken;
 ```
 
-- ถ้าไม่มีแถวถูกแก้ แปลว่าของไม่พอ และให้ส่วนที่ขาดเข้าคิว Part Request
+- จองเท่าที่มี ถ้า `taken` น้อยกว่าที่ขอ ให้ส่วนที่ขาดเข้าคิว Part Request
 - Issue ตัดจากยอดจองของ Work Order นั้นเท่านั้น งานอื่นจึงแย่งไม่ได้
 - คิวจัดสรรตามลำดับก่อนหลัง และ Owner ปรับลำดับได้
+- ทุก movement ที่เพิ่ม Available จัดสรรให้คิวใน transaction เดียวกัน หัวคิวได้เท่าที่มีก่อน จึงไม่มี Part ใดที่มีทั้ง Available และ Part Request ที่ `QUEUED`
 
 ### อะไหล่เสีย
 
@@ -245,8 +256,9 @@ Serial และ lot, หลายคลัง, RMA เต็มรูปแบ�
 | เบิกหลายรายการแล้วเกิด deadlock | ล็อกตามลำดับ ID ที่เรียงแล้ว และ retry เมื่อเจอ `40P01` |
 | คำขอพร้อมกันต่อ Part ชิ้นสุดท้าย | สำเร็จคำขอเดียว |
 
-- ใช้ `Idempotency-Key` กับ Issue, Approval และการบันทึก Payment โดยเก็บ key ใน transaction เดียวกับงานนั้น
+- ใช้ `Idempotency-Key` กับ `RECEIPT`, Issue, Approval และการบันทึก Payment โดยเก็บ key ใน transaction เดียวกับงานนั้น
 - การ Issue หลายรายการสำเร็จหรือล้มเหลวพร้อมกันทั้งใบ
+- retry เมื่อ `40P01` ทำที่ `ShopTransactionInterceptor` โดยรันทั้ง transaction และ handler ใหม่ไม่เกิน 3 ครั้ง เฉพาะ route ที่ติด `@RetryOnDeadlock()` ห้ามติดกับ route ที่มีผลนอกฐานข้อมูล เช่น อัปโหลดรูป
 - มีการตรวจว่ายอดคงเหลือตรงกับผลรวมของ Stock Movement
 
 ## การเงิน

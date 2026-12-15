@@ -7,26 +7,33 @@ import { DatabaseService } from '../src/database/database.service.js';
 import {
   adminClient,
   createApp,
+  seedStock,
   signUpShop,
   type TestShop,
 } from './support.js';
+import { ADMIN_URL, APP_TENANT_URL } from './database-urls.js';
 
 // The rules for the real schema (docs/architecture.md, tenancy), checked as app_tenant
 // against rows the API itself wrote. The rules of the transaction itself are in
 // shop-transaction.integration-spec.ts.
-
-const APP_TENANT_URL = 'postgres://app_tenant@127.0.0.1:5432/repairflow';
 
 const SHOP_TABLES = [
   'access_links',
   'audit_logs',
   'customers',
   'devices',
+  'idempotency_keys',
   'login_attempts',
+  'notifications',
+  'part_requests',
+  'parts',
   'recovery_codes',
   'refresh_tokens',
+  'reservations',
   'sessions',
   'status_history',
+  'stock_levels',
+  'stock_movements',
   'users',
   'work_order_counters',
   'work_order_images',
@@ -52,8 +59,35 @@ beforeAll(async () => {
       problemDescription: 'p',
     });
     expect(created.status).toBe(201);
+    await stockRows(shop, created.body.id);
   }
 });
+
+// One row in each inventory table. Most of them have no route until later tickets.
+async function stockRows(shop: TestShop, workOrderId: string) {
+  const { partId } = await seedStock(admin, shop.id, workOrderId);
+  await admin.query(
+    `INSERT INTO part_requests (shop_id, work_order_id, part_id, quantity, queue_position)
+     VALUES ($1, $2, $3, 1, 1)`,
+    [shop.id, workOrderId, partId],
+  );
+  await admin.query(
+    `INSERT INTO stock_movements (shop_id, part_id, movement_type, from_bucket,
+       to_bucket, quantity, unit_cost_satang, actor_user_id)
+     VALUES ($1, $2, 'RECEIPT', 'EXTERNAL', 'AVAILABLE', 1, 1, $3)`,
+    [shop.id, partId, shop.ownerId],
+  );
+  await admin.query(
+    `INSERT INTO notifications (shop_id, recipient_user_id, work_order_id, event_type, body)
+     VALUES ($1, $2, $3, 'e', 'b')`,
+    [shop.id, shop.ownerId, workOrderId],
+  );
+  await admin.query(
+    `INSERT INTO idempotency_keys (shop_id, operation, key, request_hash)
+     VALUES ($1, 'RECEIPT', 'k', 'h')`,
+    [shop.id],
+  );
+}
 
 afterAll(async () => {
   await app.close();
@@ -96,6 +130,69 @@ it('covers every table that has a shop_id', async () => {
   expect(rows.map((row) => row.table_name).sort()).toEqual(SHOP_TABLES);
 });
 
+it('forces row level security on every one of them, with a key led by shop_id', async () => {
+  const { rows } = await admin.query<{
+    name: string;
+    forced: boolean;
+    key: string;
+  }>(
+    `SELECT c.relname AS name,
+            c.relrowsecurity AND c.relforcerowsecurity AS forced,
+            a.attname AS key
+       FROM pg_class c
+       JOIN pg_index i ON i.indrelid = c.oid AND i.indisprimary
+       JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = i.indkey[0]
+      WHERE c.relname = ANY($1)
+      ORDER BY c.relname`,
+    [SHOP_TABLES],
+  );
+
+  expect(rows).toEqual(
+    SHOP_TABLES.map((name) => ({ name, forced: true, key: 'shop_id' })),
+  );
+});
+
+it('lets the app only add and read stock_movements', async () => {
+  const { rows } = await admin.query<{ privilege: string }>(
+    `SELECT privilege_type AS privilege FROM information_schema.role_table_grants
+      WHERE grantee = 'app_tenant' AND table_name = 'stock_movements'
+      ORDER BY privilege_type`,
+  );
+
+  expect(rows.map((row) => row.privilege)).toEqual(['INSERT', 'SELECT']);
+});
+
+it.each(['stock_levels', 'reservations', 'part_requests', 'stock_movements'])(
+  "refuses a row in %s pointing at another Shop's Part",
+  async (table) => {
+    const { rows } = await admin.query<{ id: string }>(
+      'SELECT id FROM parts WHERE shop_id = $1',
+      [shopB.id],
+    );
+    const { rows: orders } = await admin.query<{ id: string }>(
+      'SELECT id FROM work_orders WHERE shop_id = $1',
+      [shopA.id],
+    );
+    const part = rows[0].id;
+    const order = orders[0].id;
+    const statements = {
+      stock_levels: sql`INSERT INTO stock_levels (shop_id, part_id) VALUES (${shopA.id}, ${part})`,
+      reservations: sql`INSERT INTO reservations (shop_id, work_order_id, part_id, quantity)
+                        VALUES (${shopA.id}, ${order}, ${part}, 1)`,
+      part_requests: sql`INSERT INTO part_requests (shop_id, work_order_id, part_id, quantity, queue_position)
+                         VALUES (${shopA.id}, ${order}, ${part}, 1, 2)`,
+      stock_movements: sql`INSERT INTO stock_movements (shop_id, part_id, movement_type,
+                             from_bucket, to_bucket, quantity, actor_user_id)
+                           VALUES (${shopA.id}, ${part}, 'INSPECT_PASS', 'QUARANTINE',
+                             'AVAILABLE', 1, ${shopA.ownerId})`,
+    };
+
+    await expect(
+      inShop(shopA, statements[table as keyof typeof statements]),
+    ).rejects.toMatchObject(refused(FOREIGN_KEY));
+  },
+);
+
 it('shows a Shop its own row in shops and nothing else', async () => {
   await expect(inShop(shopA, sql`SELECT id FROM shops`)).resolves.toEqual([
     { id: shopA.id },
@@ -134,6 +231,20 @@ it.each([
   ['DELETE FROM status_history'],
   ['DELETE FROM work_orders'],
   ['DELETE FROM users'],
+  ['UPDATE stock_movements SET quantity = 2'],
+  ['DELETE FROM stock_movements'],
+  ['TRUNCATE stock_movements'],
+  ['DELETE FROM parts'],
+  ['DELETE FROM stock_levels'],
+  ['DELETE FROM reservations'],
+  ['DELETE FROM part_requests'],
+  ['DELETE FROM notifications'],
+  ['DELETE FROM idempotency_keys'],
+  // Only the stored answer can be filled in.
+  ["UPDATE idempotency_keys SET request_hash = 'x'"],
+  // Only read_at can change.
+  ["UPDATE notifications SET body = 'x'"],
+  ['UPDATE notifications SET recipient_user_id = id'],
 ])('does not let the app run %s', async (statement) => {
   await expect(inShop(shopA, sql.raw(statement))).rejects.toMatchObject(
     refused(NO_PRIVILEGE),
@@ -143,7 +254,7 @@ it.each([
 // A role that skips RLS would make every Shop see every other with no error at all.
 it('does no Shop work when DATABASE_URL is a role that can bypass RLS', async () => {
   const superuser = new Pool({
-    connectionString: 'postgres://postgres@127.0.0.1:5432/repairflow',
+    connectionString: ADMIN_URL,
   });
   const work = vi.fn(() => Promise.resolve());
 

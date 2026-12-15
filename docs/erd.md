@@ -523,8 +523,9 @@ erDiagram
     idempotency_keys {
         uuid shop_id PK, FK "ไป shops"
         uuid id PK
-        text operation "Issue, Approval, Payment"
+        text operation "RECEIPT, ISSUE, Approval, Payment"
         text key "UNIQUE (shop_id, operation, key)"
+        text request_hash "ผู้ส่ง ปลายทาง และเนื้อหา"
         int response_status
         jsonb response_body
         timestamptz created_at
@@ -552,6 +553,7 @@ erDiagram
 
 | โมดูล | ตาราง | Sprint |
 |---|---|---|
+| `database` | `idempotency_keys` | 3 |
 | `audit-logs` | `audit_logs`, `platform_audit_logs` | 2, 5 |
 | `notifications` | `notifications`, `customer_contact_tasks` | 3, 4 |
 | `shops` | `shops`, `signup_counters` | 2 |
@@ -565,7 +567,6 @@ erDiagram
 | `billing` | `subscriptions`, `subscription_events` | 5 |
 | `reports` | ไม่มีตารางของตัวเอง อ่านตารางของร้านโดยตรง | 5 |
 | `platform` | `platform_admins`, `platform_sessions`, `platform_refresh_tokens`, view `platform_usage_stats` | 5 |
-| ยังไม่มีเจ้าของ | `idempotency_keys` | 3 |
 
 Inventory มาก่อน Quotation ตาม Roadmap ดังนั้น foreign key ไป `quotation_items` และ `CHECK` เรื่องที่มาของ Reservation ต้องเพิ่มใน migration ของ Sprint 4 ส่วน foreign key ไป `parts` ของ `quotation_items` สร้างพร้อมตารางได้เลย
 
@@ -614,7 +615,7 @@ ERD นี้เลือกทางที่กระทบน้อยที�
 | เรื่อง | ที่เอกสารเขียน | ที่ ERD เลือก | Sprint |
 |---|---|---|---|
 | Reservation ที่ไม่มี Approval | GLOSSARY และ `RESERVE` ใน `architecture.md` บอกว่าเกิดหลัง Approval แต่ชิ้นทดแทนใช้ `RESERVE` โดยไม่ต้องขอ Approval ใหม่ | `quotation_item_id` เป็น null ได้ และใช้ `replaces_movement_id` แทน | 3 |
-| Reservation ที่ของไม่พอ | GLOSSARY บอกว่า Reservation กลายเป็น Part Request แต่ `architecture.md` บอกว่าเฉพาะส่วนที่ขาด | ใช้ตาม `architecture.md` รายการเดียวมีได้ทั้ง Reservation และ Part Request ซึ่งรองรับทั้งสองคำตอบของ Q7 | 3 |
+| Reservation ที่ของไม่พอ | GLOSSARY บอกว่า Reservation กลายเป็น Part Request แต่ `architecture.md` บอกว่าเฉพาะส่วนที่ขาด | ใช้ตาม `architecture.md` รายการเดียวมีได้ทั้ง Reservation และ Part Request ตามคำตอบ Q7 | 3 |
 | Delivered ของงานที่ยกเลิก | GLOSSARY และหัวข้อการเงินห้าม Delivered ทุกกรณีถ้ามี Outstanding Balance แต่ `CANCELLED → DELIVERED` ไม่มีเงื่อนไข งานที่ยกเลิกหลัง Approval จึงอาจคืนเครื่องไม่ได้ | ไม่กระทบ schema ต้องกำหนดกฎใน transition table (Q1) | 4 |
 | Customer Contact Task | GLOSSARY รวม Customer ที่มี User แต่ยังไม่รับทราบ ส่วน `architecture.md` พูดถึงเฉพาะ Customer ที่ไม่มีบัญชี และไม่มีงานตามเวลาที่ตรวจการไม่รับทราบ | ตารางรองรับทั้งสองแบบ (Q6) | 4 |
 | Audit Log ฝั่ง platform | GLOSSARY มีคำเดียว แต่ `architecture.md` แยก Audit Log ของฝั่ง platform และ `app_platform` เข้าตารางของร้านไม่ได้ | แยกเป็น 2 ตาราง | 2 |
@@ -633,4 +634,4 @@ ERD นี้เลือกทางที่กระทบน้อยที�
 | เจ้าของ `idempotency_keys` | ใช้กับ Issue, Approval และ Payment ซึ่งอยู่คนละโมดูล แต่ไม่มีโมดูลใดรับผิดชอบ | ตารางเดียว และยังต้องเลือกโมดูลล่าง เช่น `database` | 3 |
 | ผู้ขาย | `architecture.md` อ้างถึงผู้ขายใน `VENDOR_SEND`, `VENDOR_RESOLVE` และ DOA แต่ GLOSSARY ไม่มี และใบสั่งซื้ออยู่นอก MVP | ไม่มีตาราง ใช้ `stock_movements.reason` | 3 |
 | Part ที่จองแล้วเสียในคลัง | `MARK_DEFECTIVE` ออกได้จาก Available หรืองานเท่านั้น และ `RELEASE` ใช้ตอนยกเลิกงาน จึงไม่มีทางย้ายยอด Reserved ที่เสีย | เป็นไปตามตาราง ถ้าต้องรองรับต้องแก้ `architecture.md` ก่อน | 3 |
-| Part Request ของงานที่ยกเลิก | `architecture.md` พูดถึงการคืน Reservation เท่านั้น | เพิ่มสถานะ `CANCELLED` (Q9) | 3 |
+| Part Request ของงานที่ยกเลิก | `architecture.md` พูดถึงการคืน Reservation เท่านั้น | เพิ่มสถานะ `CANCELLED` ใช้ตอนยกเลิกงานและ COMPLETED (Q9) | 3 |
