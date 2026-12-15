@@ -2,7 +2,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] มีจุดเดียวใน `inventory` ที่ย้ายยอดระหว่างสถานะ โดยเขียน `stock_levels`, Stock Movement และ Audit Log ใน transaction เดียวกัน movement ชนิดอื่นใช้จุดเดียวกันนี้
 - [x] การย้ายยอดเป็น conditional update ตาม [ADR-0005](../../../docs/adr/0005-stock-buckets-reservation-and-conditional-update.md) ถ้ายอดต้นทางไม่พอ ตอบ 409 และไม่มีอะไรเปลี่ยน
@@ -36,3 +36,5 @@
 - เพิ่มคอลัมน์ "จาก → ไป" จาก wireframe เพราะ `RECEIPT` เข้าได้สองยอด
 - `RECEIPT` ยังกันการส่งซ้ำไม่ได้ จนกว่า[ตั๋ว 03](03-idempotency-key.md) จะเสร็จ
 
+
+**เจ้าของโปรเจกต์ตรวจโค้ดแล้ว ผ่าน** (ยืนยันในแชตเมื่อ 15 ธ.ค. 2569)

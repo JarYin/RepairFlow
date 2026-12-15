@@ -62,16 +62,16 @@ Approval มาใน Sprint 4 ดังนั้นบน production ยัง�
 | ตั๋ว | เรื่อง | Blocked by | Status |
 |---|---|---|---|
 | [01](issues/01-parts-and-schema.md) | Schema, รายการ Part และหน้ายอด | - | `ready-for-human` |
-| [02](issues/02-receipt-and-movements.md) | `RECEIPT`, Stock Movement และการตรวจยอด | 01 | `ready-for-human` |
-| [03](issues/03-idempotency-key.md) | `Idempotency-Key` | 02 | `ready-for-human` |
-| [04](issues/04-notifications.md) | โมดูล `notifications` | 01 | `ready-for-human` |
-| [05](issues/05-reservation-and-queue.md) | Reservation, Part Request และการจัดสรรคิว | 02, 04 | `ready-for-human` |
-| [06](issues/06-queue-screen.md) | หน้าคิวและการจัดลำดับ | 05 | `ready-for-human` |
-| [07](issues/07-issue.md) | Issue และการจัดการ deadlock | 03, 05 | `ready-for-human` |
-| [08](issues/08-release-on-cancel-and-complete.md) | ยกเลิก, COMPLETED และซ่อมต่อ | 05 | `ready-for-human` |
-| [09](issues/09-return-and-defective-in-work.md) | คืนของ อะไหล่เสียในงาน และชิ้นทดแทน | 07 | `ready-for-human` |
-| [10](issues/10-stock-actions.md) | อะไหล่เสียในคลัง ตรวจ ตัดทิ้ง และปรับยอด | 05 | `ready-for-human` |
-| [11](issues/11-vendor.md) | `VENDOR_SEND` และ `VENDOR_RESOLVE` | 10 | `ready-for-human` |
+| [02](issues/02-receipt-and-movements.md) | `RECEIPT`, Stock Movement และการตรวจยอด | 01 | `resolved` |
+| [03](issues/03-idempotency-key.md) | `Idempotency-Key` | 02 | `resolved` |
+| [04](issues/04-notifications.md) | โมดูล `notifications` | 01 | `resolved` |
+| [05](issues/05-reservation-and-queue.md) | Reservation, Part Request และการจัดสรรคิว | 02, 04 | `resolved` |
+| [06](issues/06-queue-screen.md) | หน้าคิวและการจัดลำดับ | 05 | `resolved` |
+| [07](issues/07-issue.md) | Issue และการจัดการ deadlock | 03, 05 | `resolved` |
+| [08](issues/08-release-on-cancel-and-complete.md) | ยกเลิก, COMPLETED และซ่อมต่อ | 05 | `resolved` |
+| [09](issues/09-return-and-defective-in-work.md) | คืนของ อะไหล่เสียในงาน และชิ้นทดแทน | 07 | `resolved` |
+| [10](issues/10-stock-actions.md) | อะไหล่เสียในคลัง ตรวจ ตัดทิ้ง และปรับยอด | 05 | `resolved` |
+| [11](issues/11-vendor.md) | `VENDOR_SEND` และ `VENDOR_RESOLVE` | 10 | `resolved` |
 | [12](issues/12-failure-table.md) | เทสต์ตารางความล้มเหลวและยอดครบทุกชนิด | 07, 08, 09, 10 | `ready-for-human` |
 | [13](issues/13-close-sprint-3.md) | ปิด Sprint 3 บน production | 06, 12 | `ready-for-human` |
 

@@ -2,7 +2,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-human
+**Status:** resolved
 
 ทุกอย่างในตั๋วนี้เป็นของ Owner เท่านั้น ตาม[ตารางสิทธิ์](../../../docs/architecture.md#authentication-และ-authorization)
 
@@ -31,3 +31,5 @@
 - ต้นทุนของ `MARK_DEFECTIVE` จากคลังใช้ `parts.unit_cost_satang` ขณะนั้น โดยล็อก `stock_levels` ก่อนอ่าน
 - Actions เหล่านี้ยังกันการส่งซ้ำไม่ได้ เพราะสเป็กให้ `Idempotency-Key` กับ Issue และ `RECEIPT` เท่านั้น
 - แท็บ Stock Movements แสดงเหตุผลหรือชนิดของเสียใต้ชนิด movement ไม่อย่างนั้นเหตุผลที่บังคับกรอกจะดูบนหน้าจอไม่ได้
+
+**เจ้าของโปรเจกต์ตรวจโค้ดแล้ว ผ่าน** (ยืนยันในแชตเมื่อ 15 ธ.ค. 2569)

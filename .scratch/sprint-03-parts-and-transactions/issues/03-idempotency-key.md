@@ -2,7 +2,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-human
+**Status:** resolved
 
 ใช้กับ `RECEIPT` ในตั๋วนี้ แล้ว [ตั๋ว 07](07-issue.md) ใช้กับ Issue ส่วน Approval และ Payment จะใช้ใน Sprint 4 จึงต้องไม่ผูกกับคลัง
 
@@ -40,3 +40,5 @@
 - `app_tenant` ยังลบแถวไม่ได้ Cron ใน Sprint 6 ต้องเพิ่มสิทธิ์
 - helper `Browser` ของเทสต์ส่ง `Idempotency-Key` ใหม่ทุก POST (ส่ง `undefined` เพื่อไม่ให้มี header)
 - เพิ่มขั้น "คำตอบหายแล้วกดซ้ำ" ใน `apps/web/e2e/shops.spec.ts` ยังไม่ได้รันชุด Playwright ตรวจขั้นตอนเดียวกันด้วยสคริปต์ชั่วคราวบน port และฐานข้อมูลแยกแล้วผ่าน
+
+**เจ้าของโปรเจกต์ตรวจโค้ดแล้ว ผ่าน** (ยืนยันในแชตเมื่อ 15 ธ.ค. 2569)

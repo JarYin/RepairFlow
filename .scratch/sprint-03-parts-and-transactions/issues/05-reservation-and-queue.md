@@ -2,7 +2,7 @@
 
 **Blocked by:** 02, 04
 
-**Status:** ready-for-human
+**Status:** resolved
 
 ไม่มี route สำหรับจอง เพราะการจองเกิดจาก Approval ใน Sprint 4 เทสต์เรียก service ของ `inventory` โดยตรง
 
@@ -36,3 +36,5 @@
 - สองบรรทัดของ Part เดียวกันได้ Reservation และ Part Request แยกกัน เพราะ Sprint 4 ต้องผูกกับรายการใน Quotation
 - ลำดับคิวเป็น `queue_position` ต่อ Part เริ่มจากค่าสูงสุดของรายการที่ยัง `QUEUED` บวกหนึ่ง
 - การล็อก Work Order (`WorkOrdersService.find`) เปลี่ยนจาก `FOR UPDATE` เป็น `FOR NO KEY UPDATE` เพราะการจัดสรรเขียนแถวที่อ้างถึง Work Order ขณะถือล็อกสต็อก ถ้าใช้ `FOR UPDATE` จะ deadlock กับการยกเลิกงาน
+
+**เจ้าของโปรเจกต์ตรวจโค้ดแล้ว ผ่าน** (ยืนยันในแชตเมื่อ 15 ธ.ค. 2569)
