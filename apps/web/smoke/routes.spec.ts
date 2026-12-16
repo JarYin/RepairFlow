@@ -12,6 +12,7 @@ const SIGNED_IN_ONLY = [
   "/api/work-orders/00000000-0000-4000-8000-000000000000/parts",
   // Sprint 4
   "/api/work-orders/00000000-0000-4000-8000-000000000000/quotations",
+  "/api/work-orders/00000000-0000-4000-8000-000000000000/payments",
 ];
 
 for (const path of SIGNED_IN_ONLY) {
@@ -24,9 +25,12 @@ for (const path of SIGNED_IN_ONLY) {
 
 // A route that only changes data is asked without an Origin, which the API refuses
 // with 403 before it looks for a session, or changes anything.
-const CHANGES = ["approval", "rejection"].map(
-  (answer) =>
-    `/api/work-orders/00000000-0000-4000-8000-000000000000/quotations/00000000-0000-4000-8000-000000000000/${answer}`,
+const CHANGES = [
+  "quotations/00000000-0000-4000-8000-000000000000/approval",
+  "quotations/00000000-0000-4000-8000-000000000000/rejection",
+  "payments",
+].map(
+  (path) => `/api/work-orders/00000000-0000-4000-8000-000000000000/${path}`,
 );
 
 for (const path of CHANGES) {

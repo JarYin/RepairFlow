@@ -30,6 +30,7 @@ import {
   notificationPageSchema,
   unreadNotificationsSchema,
 } from './notifications.js';
+import { recordPaymentRequestSchema, workOrderPaymentsSchema } from './payments.js';
 import {
   quotationSchema,
   recordAnswerRequestSchema,
@@ -133,6 +134,8 @@ const ROUTES: [Method, string, Operation][] = [
   ['post', '/api/work-orders/{id}/quotations', { summary: 'Send a Quotation, replacing the one still waiting for an answer', status: 201, body: sendQuotationRequestSchema, response: z.array(quotationSchema) }],
   ['post', '/api/work-orders/{id}/quotations/{quotationId}/approval', { summary: "Record a Customer's Approval, reserving the Parts", status: 201, body: recordAnswerRequestSchema, response: z.array(quotationSchema), idempotent: true }],
   ['post', '/api/work-orders/{id}/quotations/{quotationId}/rejection', { summary: "Record a Customer's rejection", body: recordAnswerRequestSchema, response: z.array(quotationSchema) }],
+  ['get', '/api/work-orders/{id}/payments', { summary: 'Payments and Outstanding Balance of a Work Order', response: workOrderPaymentsSchema }],
+  ['post', '/api/work-orders/{id}/payments', { summary: 'Record a Payment taken from the Customer', status: 201, body: recordPaymentRequestSchema, response: workOrderPaymentsSchema, idempotent: true }],
   ['get', '/api/work-orders/{id}/parts', { summary: 'Reservations and Part Requests of a Work Order', response: workOrderPartsSchema }],
   ['post', '/api/work-orders/{id}/parts/issues', { summary: 'Issue reserved Parts, all lines or none', status: 201, body: issuePartsRequestSchema, response: workOrderPartsSchema, idempotent: true }],
   ['post', '/api/work-orders/{id}/parts/returns', { summary: 'Return unused issued Parts to Available', status: 201, body: returnPartsRequestSchema, response: workOrderPartsSchema }],

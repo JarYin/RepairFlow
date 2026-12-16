@@ -33,8 +33,7 @@ export const TRANSITIONS: Record<
     COMPLETED: repair,
     CANCELLED: front,
   },
-  // Sprint 4 adds the Outstanding Balance check before DELIVERED, through a port that
-  // `payments` implements. Until Quotations exist there is no balance to owe.
+  // WorkOrdersService also asks for the Outstanding Balance before DELIVERED.
   COMPLETED: { DELIVERED: front },
   CANCELLED: { DELIVERED: front },
   DELIVERED: {},

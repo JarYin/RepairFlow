@@ -134,12 +134,12 @@ Workflow จาก RECEIVED ถึง DELIVERED ตาม AC-36:
 | AC-27 | [รายละเอียด](work-order-detail.md), [Portal](customer-portal.md) | ปุ่ม COMPLETED และการแจ้ง Customer ตามชนิดบัญชี | ใช้งาน | Q6 |
 | AC-28 | [รายละเอียด](work-order-detail.md), [รายการ](work-order-list.md) | ฟอร์มบันทึกช่องทางและผู้ติดต่อ และตัวกรองงานที่มี Customer Contact Task ค้าง | ใช้งาน | |
 | AC-29 | [รายละเอียด](work-order-detail.md) | ฟอร์ม Payment ยอด วิธีชำระ และผู้รับเงิน | ใช้งาน | |
-| AC-30 | [รายละเอียด](work-order-detail.md) | แสดง Outstanding Balance | ใช้งาน | Q1 |
+| AC-30 | [รายละเอียด](work-order-detail.md) | แสดง Outstanding Balance | ใช้งาน | |
 | AC-31 | [รายละเอียด](work-order-detail.md) | ปุ่ม DELIVERED แสดงเมื่อไม่มียอดค้าง และไม่แสดงให้ Technician | ใช้งาน | |
 | AC-32 | [รายละเอียด](work-order-detail.md), [Portal](customer-portal.md) | ไม่มีปุ่มหลัง DELIVERED และ Customer เห็น Status History ครบ | ใช้งาน | |
 | AC-33 | [รายละเอียด](work-order-detail.md) | ปุ่มยกเลิกพร้อมเหตุผล ไม่แสดงให้ Technician และไม่แสดงหลัง COMPLETED | ใช้งาน | |
 | AC-34 | [รายละเอียด](work-order-detail.md), [คลัง](inventory.md) | ยอด Reserved ของงานกลับเป็น Available | ใช้งาน | |
-| AC-35 | [รายละเอียด](work-order-detail.md) | ปุ่มคืน Device จาก CANCELLED | ใช้งาน | Q1 |
+| AC-35 | [รายละเอียด](work-order-detail.md) | ปุ่มคืน Device จาก CANCELLED | ใช้งาน | |
 | AC-36 | [รายการ](work-order-list.md), [เปิดงาน](work-order-new.md), [รายละเอียด](work-order-detail.md), [Portal](customer-portal.md) | เดินครบตาม[ลำดับการใช้งาน](#ลำดับการใช้งาน) | ใช้งาน | |
 
 Dashboard รองรับเฉพาะกฎร่วม AC-03 และ AC-05 เพราะ Acceptance Criteria ของ Workflow หลักไม่มีข้อเรื่องรายงาน หน้านี้มีไว้สำหรับปัญหาข้อ 6 และ User Story 13-14 ซึ่งตรวจรับด้วย[สถานการณ์ในตารางปัญหา](../prd.md#ปัญหาและสถานการณ์ที่พิสูจน์ได้)
@@ -148,7 +148,6 @@ Dashboard รองรับเฉพาะกฎร่วม AC-03 และ AC
 
 | คำถาม | AC | หน้าที่ทำเครื่องหมาย |
 |---|---|---|
-| Q1 | AC-30, AC-35 | รายละเอียด |
 | Q6 | AC-27 | รายละเอียด, Portal |
 
 เมื่อคำถามใดมีคำตอบ ให้แก้เครื่องหมายในหน้าที่ระบุ และลบแถวออกจากตารางนี้
@@ -162,7 +161,6 @@ Dashboard รองรับเฉพาะกฎร่วม AC-03 และ AC
 | สิทธิ์ของ Customer Contact Task | ตารางสิทธิ์ไม่มีแถวนี้ มีเพียง User Story 22 ที่เขียนว่าพนักงาน จึงไม่รู้ว่ารวม Technician หรือไม่ | AC-28 | รายละเอียด |
 | สิทธิ์แนบรูปหลังเปิดงาน | ตารางสิทธิ์ไม่มีแถวนี้ และ User Story 2 พูดถึงเฉพาะ Receptionist | AC-08 | รายละเอียด |
 | ผู้สั่ง `RESERVE` ของชิ้นทดแทน | AC-24 ให้ใช้ `RESERVE` ตามปกติ แต่ตาราง Movement ระบุ `RESERVE` เฉพาะตอนเกิด Approval | AC-24 | รายละเอียด |
-| ช่วงที่บันทึก Payment ได้ | AC-29 อยู่ใต้ COMPLETED แต่ตารางสิทธิ์ไม่จำกัดสถานะ จึงไม่รู้ว่าจ่ายก่อนซ่อมเสร็จได้หรือไม่ | AC-29 | รายละเอียด |
 | ลิงก์เชิญ Customer ของ Owner | เอกสารระบุเฉพาะ Receptionist แม้ Owner จะมีสิทธิ์งานหน้าร้านอื่นทั้งหมด | AC-13 | รายละเอียด |
 | คิวและประวัติของบทบาทอื่น | ตารางสิทธิ์ให้ Receptionist และ Technician "ดูยอด Part" แต่ไม่ได้ระบุว่ารวมคิว Part Request และ Stock Movement หรือไม่ | AC-19, AC-22 | คลัง |
 | Promised Date บังคับหรือไม่ | AC-07 บอกว่าเก็บ แต่ไม่ได้บอกว่าต้องกรอก ขณะที่งานเกินกำหนดคำนวณจากค่านี้ | AC-07 | เปิดงาน |

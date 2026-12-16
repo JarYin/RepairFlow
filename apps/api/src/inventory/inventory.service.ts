@@ -567,6 +567,54 @@ export class InventoryService {
   }
 
   /**
+   * How many pieces each approved Quotation item of a Work Order has been issued and
+   * not returned unused. A defective piece stays counted, and its replacement has no
+   * item, so a Part that had to be replaced counts once (AC-24).
+   *
+   * For other modules, so the permission check is the caller's.
+   */
+  async netIssuedByQuotationItem(
+    workOrderId: string,
+  ): Promise<Map<string, number>> {
+    const held = await this.database.tx
+      .select({
+        id: reservations.id,
+        quotationItemId: reservations.quotationItemId,
+        issuedQuantity: reservations.issuedQuantity,
+      })
+      .from(reservations)
+      .where(eq(reservations.workOrderId, workOrderId));
+    const returned = await this.database.tx
+      .select({
+        reservationId: stockMovements.reservationId,
+        quantity: stockMovements.quantity,
+      })
+      .from(stockMovements)
+      .where(
+        and(
+          eq(stockMovements.workOrderId, workOrderId),
+          eq(stockMovements.type, 'RETURN_UNUSED'),
+        ),
+      );
+    const unused = new Map<string, number>();
+    for (const { reservationId, quantity } of returned) {
+      unused.set(reservationId!, (unused.get(reservationId!) ?? 0) + quantity);
+    }
+
+    const net = new Map<string, number>();
+    for (const { id, quotationItemId, issuedQuantity } of held) {
+      if (!quotationItemId) continue;
+      net.set(
+        quotationItemId,
+        (net.get(quotationItemId) ?? 0) +
+          issuedQuantity -
+          (unused.get(id) ?? 0),
+      );
+    }
+    return net;
+  }
+
+  /**
    * For a Work Order that is cancelled or completed (AC-34): releases what it has
    * not issued and cancels what it is still waiting for.
    *

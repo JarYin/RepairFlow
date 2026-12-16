@@ -56,9 +56,9 @@
 |     Payments                     -1,000.00   (cash, Somsri, 2026-11-15)
 |     Outstanding Balance           1,500.00
 |     Amount * [____]  Method * [v]  Received by: Somsri   [Record]{O R}
-|     [-> DELIVERED]{O R}   shown only when Outstanding Balance = 0
+|     [-> DELIVERED]{O R}   shown only when Outstanding Balance <= 0
 |     AC-30: Approved Quotation total คือผลรวมทุกฉบับที่อนุมัติ รวมฉบับเพิ่มเติม
-|     [ยังไม่ตัดสิน Q1] AC-30, AC-35: CANCELLED ที่มี Outstanding Balance คืน Device ได้หรือไม่
+|     AC-30, AC-35: CANCELLED คิดเฉพาะ Part ที่เบิกแล้ว คืน Device ได้เมื่อยอด <= 0 ยอดติดลบคือเงินที่ร้านต้องคืน
 |
 |  G. Status History
 |     2026-11-12 09:30  WAITING_FOR_APPROVAL -> IN_PROGRESS   Somchai
@@ -79,10 +79,10 @@
 | WAITING_FOR_PARTS | เริ่มซ่อมต่อเมื่อไม่มี Part Request ค้าง, ยกเลิก | ยกเลิก | เริ่มซ่อมต่อเมื่อไม่มี Part Request ค้าง |
 | IN_PROGRESS | บันทึกผล, COMPLETED, WAITING_FOR_PARTS, Issue, คืน Part, Part เสีย, Quotation เพิ่มเติม, ยกเลิก | Quotation เพิ่มเติม, ยกเลิก | บันทึกผล, COMPLETED, WAITING_FOR_PARTS, Issue, คืน Part, Part เสีย |
 | COMPLETED | Payment, DELIVERED เมื่อไม่มียอดค้าง | Payment, DELIVERED เมื่อไม่มียอดค้าง | ไม่มี |
-| CANCELLED | คืน Device `[ยังไม่ตัดสิน Q1]` | คืน Device `[ยังไม่ตัดสิน Q1]` | ไม่มี |
+| CANCELLED | Payment เมื่อมียอดค้าง, คืน Device เมื่อไม่มียอดค้าง | Payment เมื่อมียอดค้าง, คืน Device เมื่อไม่มียอดค้าง | ไม่มี |
 | DELIVERED | ไม่มี เป็นจุดสิ้นสุด | ไม่มี เป็นจุดสิ้นสุด | ไม่มี เป็นจุดสิ้นสุด |
 
-ตารางนี้ตรงกับ[แผนภาพสถานะ](../architecture.md#workflow-ของ-work-order) และ[ตารางสิทธิ์](../architecture.md#authentication-และ-authorization) ส่วนปุ่มมอบหมาย Technician อยู่นอกตารางนี้ เพราะเอกสารไม่ได้จำกัดสถานะ และตารางแสดง Payment เฉพาะ COMPLETED ตามตำแหน่งของ AC-29 ส่วนสถานะอื่นยัง `[ไม่ระบุ]`
+ตารางนี้ตรงกับ[แผนภาพสถานะ](../architecture.md#workflow-ของ-work-order) และ[ตารางสิทธิ์](../architecture.md#authentication-และ-authorization) ส่วนปุ่มมอบหมาย Technician อยู่นอกตารางนี้ เพราะเอกสารไม่ได้จำกัดสถานะ ส่วน Payment บันทึกได้ตั้งแต่มี Quotation ที่ได้รับ Approval จนก่อน DELIVERED เมื่อยังมียอดค้าง ([Sprint 4](../../.scratch/sprint-04-quotation-portal-payment/spec.md)) จึงรับมัดจำก่อนซ่อมเสร็จได้ แม้ตารางจะเขียนไว้เฉพาะ COMPLETED และ CANCELLED
 
 ข้อที่มักสับสน:
 
@@ -126,9 +126,8 @@ AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-08, AC-09, AC-10, AC-11, AC-12, AC-
 
 | คำถาม | AC | สิ่งที่ขึ้นกับคำตอบ |
 |---|---|---|
-| [ยังไม่ตัดสิน Q1] | AC-30, AC-35 | ปุ่มคืน Device ของ CANCELLED ที่ยังมี Outstanding Balance |
 | [ยังไม่ตัดสิน Q6] | AC-27 | ส่วน E ต้องแสดง Task ให้ Customer ที่มี User ด้วยหรือไม่ |
 
 ## เรื่องที่เอกสารยังไม่ได้กำหนด
 
-ป้าย `[ไม่ระบุ]` บนหน้านี้ชี้ไปที่[รายการในหน้ารวม](README.md#สิ่งที่พบระหว่างทำ-wireframe) ได้แก่ สิทธิ์ของ Customer Contact Task, สิทธิ์แนบรูปหลังเปิดงาน, ผู้สั่ง `RESERVE` ของชิ้นทดแทน, ช่วงที่บันทึก Payment ได้, ลิงก์เชิญ Customer ของ Owner และการส่งต่อหลังตรวจเสร็จ
+ป้าย `[ไม่ระบุ]` บนหน้านี้ชี้ไปที่[รายการในหน้ารวม](README.md#สิ่งที่พบระหว่างทำ-wireframe) ได้แก่ สิทธิ์ของ Customer Contact Task, สิทธิ์แนบรูปหลังเปิดงาน, ผู้สั่ง `RESERVE` ของชิ้นทดแทน, ลิงก์เชิญ Customer ของ Owner และการส่งต่อหลังตรวจเสร็จ

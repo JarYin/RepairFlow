@@ -37,14 +37,15 @@ export const mayMake = (
 export function allowedStatuses(
   actor: Actor,
   order: Assignable,
-  { waitingForParts = false } = {},
+  { waitingForParts = false, owing = false } = {},
 ): WorkOrderStatus[] {
   return Object.entries(TRANSITIONS[order.status])
     .filter(
       ([to, transition]) =>
         transition.trigger === 'manual' &&
         mayMake(actor, order, transition) &&
-        !(waitingForParts && to === 'IN_PROGRESS'),
+        !(waitingForParts && to === 'IN_PROGRESS') &&
+        !(owing && to === 'DELIVERED'),
     )
     .map(([status]) => status as WorkOrderStatus);
 }

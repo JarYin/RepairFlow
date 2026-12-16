@@ -359,7 +359,7 @@ erDiagram
 
 - การอนุมัติใช้ `UPDATE quotations ... WHERE status = 'SENT' AND expires_at > now()` ตาม [architecture.md](architecture.md#quotation-และ-approval) ใบหมดอายุจึงไม่ต้องมีสถานะของตัวเอง
 - Staff-recorded Approval คือแถวที่ `channel` ไม่ใช่ `PORTAL` และ `recorded_by_user_id` เป็นพนักงาน
-- Outstanding Balance คำนวณจากผลรวม `total_satang` ของ Quotation ที่ได้รับ Approval ลบผลรวม `payments.amount_satang` ไม่เก็บเป็นคอลัมน์ โดย Quotation ที่เสนอเพิ่มระหว่างซ่อมเป็นยอดบวกเพิ่ม ([Q5 ใน PRD](prd.md#คำถามที่-acceptance-criteria-ยังตอบไม่ได้))
+- Outstanding Balance คำนวณจากผลรวม `total_satang` ของ Quotation ที่ได้รับ Approval ลบผลรวม `payments.amount_satang` ไม่เก็บเป็นคอลัมน์ โดย Quotation ที่เสนอเพิ่มระหว่างซ่อมเป็นยอดบวกเพิ่ม ([Q5 ใน PRD](prd.md#คำถามที่-acceptance-criteria-ยังตอบไม่ได้)) ส่วนงาน `CANCELLED` คิดแทนยอดในใบด้วยจำนวนที่ Issue สุทธิ (หัก `RETURN_UNUSED`) ของ Reservation ที่ชี้รายการ Part ในใบที่อนุมัติ ไม่เกินจำนวนในใบ คูณราคาในใบ ยอดจึงติดลบได้ ([Q1](prd.md#คำถามที่-acceptance-criteria-ยังตอบไม่ได้))
 
 ### Inventory
 
@@ -616,7 +616,7 @@ ERD นี้เลือกทางที่กระทบน้อยที�
 |---|---|---|---|
 | Reservation ที่ไม่มี Approval | GLOSSARY และ `RESERVE` ใน `architecture.md` บอกว่าเกิดหลัง Approval แต่ชิ้นทดแทนใช้ `RESERVE` โดยไม่ต้องขอ Approval ใหม่ | `quotation_item_id` เป็น null ได้ และใช้ `replaces_movement_id` แทน | 3 |
 | Reservation ที่ของไม่พอ | GLOSSARY บอกว่า Reservation กลายเป็น Part Request แต่ `architecture.md` บอกว่าเฉพาะส่วนที่ขาด | ใช้ตาม `architecture.md` รายการเดียวมีได้ทั้ง Reservation และ Part Request ตามคำตอบ Q7 | 3 |
-| Delivered ของงานที่ยกเลิก | GLOSSARY และหัวข้อการเงินห้าม Delivered ทุกกรณีถ้ามี Outstanding Balance แต่ `CANCELLED → DELIVERED` ไม่มีเงื่อนไข งานที่ยกเลิกหลัง Approval จึงอาจคืนเครื่องไม่ได้ | ไม่กระทบ schema ต้องกำหนดกฎใน transition table (Q1) | 4 |
+| Delivered ของงานที่ยกเลิก | GLOSSARY และหัวข้อการเงินห้าม Delivered ทุกกรณีถ้ามี Outstanding Balance แต่ `CANCELLED → DELIVERED` ไม่มีเงื่อนไข งานที่ยกเลิกหลัง Approval จึงอาจคืนเครื่องไม่ได้ | ปิดแล้ว (Q1): งาน CANCELLED คิดเฉพาะ Part ที่ Issue สุทธิ และ DELIVERED ได้เมื่อยอด ≤ 0 ตรวจใน `work-orders` ผ่าน port `OutstandingBalance` ไม่กระทบ schema | 4 |
 | Customer Contact Task | GLOSSARY รวม Customer ที่มี User แต่ยังไม่รับทราบ ส่วน `architecture.md` พูดถึงเฉพาะ Customer ที่ไม่มีบัญชี และไม่มีงานตามเวลาที่ตรวจการไม่รับทราบ | ตารางรองรับทั้งสองแบบ (Q6) | 4 |
 | Audit Log ฝั่ง platform | GLOSSARY มีคำเดียว แต่ `architecture.md` แยก Audit Log ของฝั่ง platform และ `app_platform` เข้าตารางของร้านไม่ได้ | แยกเป็น 2 ตาราง | 2 |
 | การกู้บัญชี Owner | ADR-0003 ให้กู้ผ่าน CLI ของ Platform Admin แต่ ADR-0009 ให้ role ของ Platform Admin เข้าถึงเฉพาะตาราง platform จึงแก้ `users` ไม่ได้ | CLI ใช้ Migration role และเขียน `audit_logs` ของร้านโดยไม่มีผู้ทำ | 2 |
