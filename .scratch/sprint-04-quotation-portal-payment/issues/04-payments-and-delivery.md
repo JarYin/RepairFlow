@@ -19,7 +19,7 @@
 - [x] เทสต์: `Idempotency-Key` เดิมไม่เกิด Payment ซ้ำ, สิทธิ์แบบ matrix และอีกร้านเข้าถึงไม่ได้
 - [x] อัปเดตป้าย Q1 ใน wireframe, ERD และ GLOSSARY (Outstanding Balance ของงานที่ยกเลิก)
 - [x] เพิ่มการคืนเงินที่ไม่ได้บันทึกใน[ข้อจำกัด Portfolio](../../../docs/architecture.md#ข้อจำกัดที่ต้องระบุใน-portfolio)
-- [ ] เพิ่ม route ใน smoke test, merge และ deploy
+- [x] เพิ่ม route ใน smoke test, merge และ deploy
 
 ## Comments
 

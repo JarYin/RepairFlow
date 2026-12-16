@@ -20,7 +20,7 @@
 - [x] เทสต์: error ระหว่างจองหรือเขียน Notification แล้ว Quotation, Reservation, สถานะงาน, Audit Log และ Notification ไม่เปลี่ยน (AC-14)
 - [x] เทสต์: ส่ง `Idempotency-Key` เดิมได้ผลเดิมโดยไม่จองซ้ำ, สิทธิ์แบบ matrix, อีกร้านเข้าถึงไม่ได้ และยอดตรงกับ Stock Movement
 - [x] อัปเดตป้าย Q5 ใน wireframe และ ERD
-- [ ] เพิ่ม route ใน smoke test, merge และ deploy
+- [x] เพิ่ม route ใน smoke test, merge และ deploy
 
 ## Comments
 
