@@ -568,8 +568,8 @@ export class InventoryService {
 
   /**
    * How many pieces each approved Quotation item of a Work Order has been issued and
-   * not returned unused. A defective piece stays counted, and its replacement has no
-   * item, so a Part that had to be replaced counts once (AC-24).
+   * not returned unused. A defective piece stays counted, replaced or not (Sprint 4
+   * spec). Its replacement has no item, so a replaced Part counts once (AC-24).
    *
    * For other modules, so the permission check is the caller's.
    */

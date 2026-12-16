@@ -367,6 +367,26 @@ describe('a CANCELLED Work Order (AC-35, Q1)', () => {
     expect((await balanceOf(id)).chargedSatang).toBe(PRICE);
   });
 
+  it('is still charged for a defective Part that was not replaced', async () => {
+    const id = await diagnosing();
+    const partId = await stocked(1);
+    await approve(id, [part(partId, 1)]);
+    await issueAll(id);
+    const [reservation] = (await partsOf(id)).reservations;
+    const defective = await shop.owner.post(`${orderOf(id)}/parts/defects`, {
+      reservationId: reservation.id,
+      quantity: 1,
+      reason: 'DOA',
+      note: 'เสียตั้งแต่แกะกล่อง',
+      needsReplacement: false,
+    });
+    expect(defective.status).toBe(201);
+
+    await cancel(id);
+
+    expect((await balanceOf(id)).chargedSatang).toBe(PRICE);
+  });
+
   it('counts the pieces that came from the queue', async () => {
     const id = await diagnosing();
     const partId = await stocked(1);
