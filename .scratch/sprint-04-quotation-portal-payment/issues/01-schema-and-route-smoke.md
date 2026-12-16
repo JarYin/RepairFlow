@@ -20,7 +20,7 @@
 
 ## Comments
 
-โค้ดเสร็จและเทสต์ผ่านในเครื่อง (16 ธ.ค. 2569): integration, unit, API e2e, Playwright, smoke กับ stack ในเครื่อง, lint และ depcruise ยังไม่ได้ commit, merge หรือ deploy เจ้าของโปรเจกต์ต้องอ่านโค้ดทุกบรรทัดเพราะแตะ RLS และการเปลี่ยนสต็อก
+โค้ดเสร็จและเทสต์ผ่านในเครื่อง (16 ธ.ค. 2569): integration, unit, API e2e, Playwright, smoke กับ stack ในเครื่อง, lint และ depcruise ยังไม่ได้ merge หรือ deploy เจ้าของโปรเจกต์ต้องอ่านโค้ดทุกบรรทัดเพราะแตะ RLS และการเปลี่ยนสต็อก
 
 สิ่งที่ตัดสินเพิ่มระหว่างทำ (ทบทวนได้):
 
