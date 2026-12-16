@@ -4,18 +4,18 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 ต้องการบัญชี Vercel และ `VERCEL_TOKEN` จากเจ้าของโปรเจกต์
 
-- [ ] API และ Web ที่ import `packages/contracts` deploy สำเร็จจาก commit เดียวกัน
-- [ ] Deploy API ก่อน Web และถ้าขั้นใดล้มเหลวจะไม่ทำขั้นถัดไป
-- [ ] Web ส่ง `/api/*` ไปยังโดเมน production ของ API ไม่ใช่ URL ของ deployment แต่ละครั้ง
-- [ ] Push เข้า `main` ไม่ทำให้ Vercel สร้าง deployment เอง และไม่มี Preview Deployment
-- [ ] Deploy ทีละรอบตามลำดับที่ merge โดยไม่ยกเลิกรอบที่กำลังทำ
-- [ ] Secret อยู่ใน GitHub Environment `production` ที่อนุญาตเฉพาะ `main` และใช้ Vercel CLI ที่ตรึงเวอร์ชัน
-- [ ] Smoke test เรียก `/api/health` ผ่านโดเมนของ Web และเปิดหน้าแรกของ Web
-- [ ] ถ้า smoke test ไม่ผ่าน workflow จะล้มเหลว
+- [x] API และ Web ที่ import `packages/contracts` deploy สำเร็จจาก commit เดียวกัน
+- [x] Deploy API ก่อน Web และถ้าขั้นใดล้มเหลวจะไม่ทำขั้นถัดไป
+- [x] Web ส่ง `/api/*` ไปยังโดเมน production ของ API ไม่ใช่ URL ของ deployment แต่ละครั้ง
+- [x] Push เข้า `main` ไม่ทำให้ Vercel สร้าง deployment เอง และไม่มี Preview Deployment
+- [x] Deploy ทีละรอบตามลำดับที่ merge โดยไม่ยกเลิกรอบที่กำลังทำ
+- [x] Secret อยู่ใน GitHub Environment `production` ที่อนุญาตเฉพาะ `main` และใช้ Vercel CLI ที่ตรึงเวอร์ชัน
+- [x] Smoke test เรียก `/api/health` ผ่านโดเมนของ Web และเปิดหน้าแรกของ Web
+- [x] ถ้า smoke test ไม่ผ่าน workflow จะล้มเหลว
 - [ ] README มีขั้นตอน rollback ด้วยมือที่ลองทำจริงแล้ว
 
 ## Comments
@@ -51,3 +51,16 @@
 - ถ้า merge เข้า `main` ก่อนตั้งค่าครบ workflow จะหยุดที่ขั้นตรวจค่าก่อนแตะ Vercel แต่ GitHub จะสร้าง Environment `production` ให้เองโดยไม่มีกฎจำกัด branch จึงควรตั้งค่าก่อน merge
 - `API_ORIGIN` ส่งจาก workflow ตอน build ปุ่ม Redeploy ของ Web บน dashboard จึง build ไม่ผ่าน ซึ่งเขียนไว้ใน README แล้ว
 - `test/module-graph.spec.ts` ล้มเหลว 2 เทสต์ครั้งหนึ่งตอนเครื่องกำลัง build ใน Docker และผ่านเมื่อเครื่องว่าง สาเหตุน่าจะเป็น timeout 5 วินาทีของ vitest แต่ยังไม่ได้พิสูจน์ และไม่ได้แก้ในตั๋วนี้
+
+**ตรวจกับหลักฐานจริง (2026-12-16)** ส่วน "สถานะ" และ "สิ่งที่เหลือ" ด้านบนเป็นของวันที่ 6 ธ.ค. และล้าสมัยแล้ว ตั๋วแค่ไม่ได้ถูกอัปเดตหลัง deploy
+
+ปัจจุบันเป็นโปรเจกต์ Vercel เดียวที่มีสอง service (`vercel.json` ที่ root) ข้อที่เขียนถึงสองโปรเจกต์จึงติ๊กตามความหมายที่เทียบเท่า:
+
+- Commit เดียวกันและลำดับ: deploy ครั้งเดียวได้ทั้ง API และ Web จาก commit เดียว ส่วนการหยุดเมื่อขั้นก่อนล้มเหลวเห็นจริงใน [รันที่ค่าไม่ครบ](https://github.com/JarYin/RepairFlow/actions/runs/47659012382) ซึ่งข้ามทุกขั้นถัดไป
+- `/api/*`: `rewrites` ส่งไปยัง service `api` ไม่ผ่าน URL ของ deployment
+- Vercel ไม่สร้าง deployment เอง: `git.deploymentEnabled: false` และ PR #8 มี check เดียวคือ `verify` ยังไม่ได้เปิดดูรายการ deployment บน dashboard ของ Vercel
+- Deploy ทีละรอบ: ตั้ง `cancel-in-progress: false` กับ `queue: max` และ GitHub รับไฟล์แล้ว แต่ยังไม่เคยมีสองรอบซ้อนกันให้เห็นจริง
+- Secret และ CLI: secret อยู่ใน Environment `production` เท่านั้น CLI ตรึงที่ 65.9.0 ก่อนวันนี้ Environment **ไม่ได้จำกัด branch** เพิ่งตั้งให้เหลือ `main` เมื่อ 16 ธ.ค.
+- Smoke test: [รันล่าสุด](https://github.com/JarYin/RepairFlow/actions/runs/49579581006) ผ่าน 3 ข้อ และ [รันวันที่ 8 ธ.ค.](https://github.com/JarYin/RepairFlow/actions/runs/47996793403) ที่ API ใช้ไม่ได้ทำให้ workflow ล้มเหลว
+
+**เหลือข้อเดียว:** ซ้อม rollback บน production แล้วแก้หัวข้อ Rollback ใน README ให้ตรงกับที่เกิดขึ้น

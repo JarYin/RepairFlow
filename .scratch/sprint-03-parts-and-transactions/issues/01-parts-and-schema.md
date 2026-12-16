@@ -2,7 +2,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-human
+**Status:** resolved
 
 เส้นแรกที่วิ่งจากฐานข้อมูลถึงหน้าเว็บบน production: Owner เพิ่ม Part แล้วพนักงานเห็นยอดทั้ง 5 สถานะ
 
@@ -18,11 +18,11 @@
 - [x] contract อยู่ใน `packages/contracts` และ OpenAPI อัปเดต
 - [x] หน้า `/parts` แท็บ Stock ตาม [wireframe](../../../docs/wireframes/inventory.md) และเมนู Parts
 - [x] เทสต์ RLS, อีกร้านเข้าถึงไม่ได้ และสิทธิ์แบบ matrix
-- [ ] merge และ deploy ขึ้น production ผ่าน
+- [x] merge และ deploy ขึ้น production ผ่าน
 
 ## Comments
 
-โค้ดเสร็จและเทสต์ผ่านในเครื่อง เหลือข้อสุดท้าย (merge และ deploy) ซึ่งยังไม่ได้ทำ
+โค้ดเสร็จและเทสต์ผ่านในเครื่อง merge และ deploy ผ่านเมื่อ 15 ธ.ค. 2569 พร้อมตั๋ว 02–12 ใน [PR #8](https://github.com/JarYin/RepairFlow/pull/8)
 
 สิ่งที่ตัดสินเพิ่มระหว่างทำ:
 

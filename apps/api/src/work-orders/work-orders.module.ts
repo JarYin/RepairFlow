@@ -33,5 +33,6 @@ import { WorkOrdersService } from './work-orders.service.js';
     ImagesService,
     WorkOrderPartsService,
   ],
+  exports: [WorkOrdersService],
 })
 export class WorkOrdersModule {}

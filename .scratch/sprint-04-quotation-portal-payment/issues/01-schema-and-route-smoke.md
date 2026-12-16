@@ -16,7 +16,7 @@
 - [x] smoke test หลัง deploy ตรวจว่า route ของ Sprint 3 และ 4 ตอบ 401 ไม่ใช่ 404 ([บทเรียน Sprint 3](../../../docs/sprints/sprint-03.md#สิ่งที่จะปรับใน-sprint-ถัดไป)) เพิ่ม route ของตั๋วถัดไปในไฟล์เดียวกันเมื่อตั๋วนั้น merge
 - [x] เทสต์ RLS และอีกร้านเข้าถึงไม่ได้ทุกตารางใหม่
 - [x] เทสต์ migration กับข้อมูลแบบ production ผ่าน
-- [ ] merge เข้า `main` และ deploy ผ่าน
+- [x] merge เข้า `main` และ deploy ผ่าน
 
 ## Comments
 

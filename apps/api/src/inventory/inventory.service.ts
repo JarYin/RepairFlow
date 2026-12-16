@@ -162,6 +162,25 @@ export class InventoryService {
     return rows.map((row) => toPart(actor, row.parts, row.stock_levels));
   }
 
+  /**
+   * The name and selling price of each of these Parts, by id. Another Shop's is not
+   * there. For other modules, so the permission check is the caller's.
+   */
+  async describeParts(
+    ids: string[],
+  ): Promise<Map<string, { name: string; unitPriceSatang: number }>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.database.tx
+      .select({
+        id: parts.id,
+        name: parts.name,
+        unitPriceSatang: parts.unitPriceSatang,
+      })
+      .from(parts)
+      .where(inArray(parts.id, ids));
+    return new Map(rows.map((row) => [row.id, row]));
+  }
+
   async create(actor: Actor, input: CreatePartRequest): Promise<Part> {
     forbidUnless(canManageParts(actor.role));
     const { shopId } = this.database;

@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import { requiredText } from './common.js';
 
+/** What an integer column holds. */
+export const MAX_SATANG = 2_147_483_647;
+
 /** Money in satang, up to what the column holds. */
-export const satangSchema = z.number().int().min(0).max(2_147_483_647);
+export const satangSchema = z.number().int().min(0).max(MAX_SATANG);
 
 export const createPartRequestSchema = z.object({
   name: requiredText(100),

@@ -12,7 +12,7 @@
 
 เมื่อ merge เข้า `main` workflow [`deploy.yml`](.github/workflows/deploy.yml) จะ migrate ฐานข้อมูล Neon, deploy (ครั้งเดียว ได้ทั้ง API และ Web) แล้วรัน smoke test บนโดเมน production ตามลำดับ ถ้าขั้นใดล้มเหลวจะไม่ทำขั้นถัดไป และ GitHub จะแจ้งเตือนว่า workflow ล้มเหลว
 
-> ยังไม่เคยรัน workflow นี้จริง ต้องตั้งค่าตามหัวข้อด้านล่างก่อน merge เข้า `main` ครั้งแรก
+> workflow นี้รันจริงบน production แล้ว การตั้งค่าด้านล่างใช้เมื่อต้องตั้งใหม่ ส่วน [Rollback](#rollback-ด้วยมือ) ยังไม่เคยซ้อม
 
 ### โปรเจกต์บน Vercel
 
