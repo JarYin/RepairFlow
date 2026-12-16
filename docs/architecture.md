@@ -55,7 +55,7 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 | `inventory` | Part, ยอดตามสถานะ, Reservation, Issue, Part Request, Stock Movement | `users`, `notifications`, `audit-logs` |
 | `work-orders` | Work Order, การเปลี่ยนสถานะ, Status History, รูปภาพ | `customers`, `users`, `inventory`, `notifications`, `audit-logs` |
 | `quotations` | Quotation และ Approval | `work-orders`, `inventory`, `customers`, `users`, `notifications`, `audit-logs` |
-| `payments` | Payment และ Outstanding Balance | `quotations`, `audit-logs` |
+| `payments` | Payment และ Outstanding Balance | `quotations`, `work-orders`, `inventory`, `users`, `audit-logs` |
 | `billing` | Subscription, Trial, `PaymentProvider` | `shops`, `audit-logs` |
 | `reports` | Dashboard แบบอ่านอย่างเดียว | อ่านตารางของร้านได้โดยตรง |
 | `platform` | งานของ Platform Admin | `shops`, `billing`, `audit-logs` |
@@ -65,7 +65,7 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 - โมดูลห้าม query ตารางของโมดูลอื่น ยกเว้น `reports` ตารางของแต่ละโมดูลประกาศใน `*.tables.ts` และ dependency-cruiser ห้าม import ข้ามโมดูล
 - กราฟการเรียกต้องไม่มีวงจร และ CI บังคับด้วย dependency-cruiser
 - โมดูล import โมดูลอื่นได้จากไฟล์ที่อยู่ระดับบนสุดของโมดูลนั้นเท่านั้น ห้าม import จากโฟลเดอร์ย่อย เพราะ dependency-cruiser จะมองไม่เห็นวงจรที่ผ่านเส้นทางแบบนั้น
-- `work-orders` ต้องรู้ Outstanding Balance ก่อนเปลี่ยนเป็น Delivered แต่ `payments` อยู่สูงกว่าในกราฟ จึงให้ `work-orders` ประกาศ port และให้ `payments` เป็นผู้ implement
+- `work-orders` ต้องรู้ Outstanding Balance ก่อนเปลี่ยนเป็น Delivered แต่ `payments` อยู่สูงกว่าในกราฟ จึงให้ `work-orders` ประกาศ port (`OutstandingBalance`) และให้ `payments` เป็นผู้ implement ตัวที่ implement ต้องไม่พึ่ง `WorkOrdersService` จึงอ่านยอดที่อนุมัติผ่าน `ApprovedQuotationsService` แทน `QuotationsService`
 - `inventory` ต้องบอกคนที่รอของเมื่อจัดสรรจากคิว แต่ผู้รับขึ้นกับ Work Order จึงให้ `inventory` ประกาศ port (`AllocationListener`) และให้ `work-orders` เป็นผู้ implement
 
 ## Tenancy และการเข้าถึงฐานข้อมูล
@@ -368,5 +368,6 @@ flowchart LR
 - ไม่มี MFA และไม่มี OTP เบอร์โทรจึงไม่ได้ยืนยันตัวตนจริง
 - ระบบไม่แจ้งเตือนออกนอกแอป และถ้า Customer ไม่ล็อกอิน พนักงานต้องติดต่อเอง
 - การชำระ Subscription เป็นการจำลอง และ Payment เป็นการบันทึกอย่างเดียว
+- ไม่มีการบันทึกการคืนเงิน งานที่ยกเลิกซึ่งรับเงินไว้เกินยอดที่คิดจริงจะแสดง Outstanding Balance ติดลบเป็นยอดที่ร้านต้องคืน คืนเครื่องได้ แต่ระบบไม่เก็บว่าคืนเงินแล้วหรือยัง
 - Quota ของ Vercel และ Neon อาจหมดจนเดโมหยุดชั่วคราว
 - Vercel Hobby จำกัดเฉพาะการใช้งานที่ไม่ใช่เชิงพาณิชย์ ถ้าทำเป็นของจริงต้องย้ายหรืออัปเกรด

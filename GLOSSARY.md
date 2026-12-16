@@ -143,7 +143,7 @@ _Avoid_: Write-off, dispose
 _Avoid_: Billing, charge, transaction
 
 **Outstanding Balance**:
-ยอดตาม Quotation ที่ได้รับ Approval หักด้วย Payment ทั้งหมดของ Work Order
+ยอดตาม Quotation ที่ได้รับ Approval หักด้วย Payment ทั้งหมดของ Work Order ส่วนงาน Cancelled คิดเฉพาะ Part ที่ Issue สุทธิตามราคาใน Quotation ที่อนุมัติ ไม่คิดค่าแรงและชิ้นทดแทน ยอดติดลบหมายถึงเงินที่ Shop ต้องคืน
 _Avoid_: Debt, amount due
 
 **Subscription**:

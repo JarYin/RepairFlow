@@ -159,7 +159,7 @@ RepairFlow ออกแบบสำหรับร้านซ่อมอุป
 - **AC-22** การ Issue หลายรายการสำเร็จหรือล้มเหลวพร้อมกันทั้งใบ และทุกรายการเขียน Stock Movement พร้อมต้นทุนต่อหน่วย
 - **AC-23** Owner และ Technician ที่รับมอบหมายคืน Part ที่ไม่ได้ใช้เป็น Available ด้วย `RETURN_UNUSED`
 - **AC-24** Repair Damage ต้องระบุเหตุผล ไม่คิดเงิน Customer ไม่ต้องขอ Approval ใหม่ และชิ้นทดแทนใช้ `RESERVE` กับ `ISSUE` ตามปกติ ถ้าของไม่พอจะเข้าคิว Part Request และ Work Order เปลี่ยนเป็น WAITING_FOR_PARTS ได้
-- **AC-25** DOA ไม่คิดเงิน Customer และแยกไปเคลมกับผู้ขาย
+- **AC-25** DOA ไม่คิดเงิน Customer และแยกไปเคลมกับผู้ขาย (ยกเว้นงาน CANCELLED ซึ่งคิดตามจำนวนที่ Issue สุทธิ รวมชิ้นที่ไม่ได้เบิกชิ้นทดแทน ตาม[สเป็ก Sprint 4](../.scratch/sprint-04-quotation-portal-payment/spec.md#การตัดสินใจที่เอกสารต้นทางยังไม่ได้กำหนด))
 - **AC-26** ถ้า Customer ต้องจ่ายเพิ่ม ต้องผ่าน Quotation ใหม่ และ Work Order กลับไป WAITING_FOR_APPROVAL ([Q5](#คำถามที่-acceptance-criteria-ยังตอบไม่ได้))
 
 ### COMPLETED

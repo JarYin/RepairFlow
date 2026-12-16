@@ -29,6 +29,7 @@ import { apiError } from '../errors.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { containing } from '../like.js';
 import { UsersService } from '../users/users.service.js';
+import { OutstandingBalance } from './outstanding-balance.js';
 import { TRANSITIONS } from './transitions.js';
 import {
   allowedStatuses,
@@ -75,6 +76,7 @@ export class WorkOrdersService {
     private readonly users: UsersService,
     private readonly auditLogs: AuditLogsService,
     private readonly inventory: InventoryService,
+    private readonly balance: OutstandingBalance,
   ) {}
 
   async open(
@@ -249,6 +251,7 @@ export class WorkOrdersService {
       .orderBy(asc(workOrderImages.createdAt));
     const [summary] = await this.summaries([row]);
     const waitingForParts = await this.waitingForParts(row);
+    const owing = await this.owing(row);
 
     return {
       ...summary,
@@ -265,7 +268,7 @@ export class WorkOrdersService {
       images,
       waitingForParts,
       allowed: {
-        statuses: allowedStatuses(actor, row, { waitingForParts }),
+        statuses: allowedStatuses(actor, row, { waitingForParts, owing }),
         assignTechnician: canAssignTechnician(actor, row),
         editRepairNotes: canEditRepairNotes(actor, row),
         addImage: canAddImage(actor, row),
@@ -278,6 +281,14 @@ export class WorkOrdersService {
     return (
       order.status === 'WAITING_FOR_PARTS' &&
       (await this.inventory.hasQueuedRequest(order.id))
+    );
+  }
+
+  /** Finished one way or the other, with money still to take before it goes back. */
+  private async owing(order: WorkOrderRecord): Promise<boolean> {
+    return (
+      TRANSITIONS[order.status].DELIVERED !== undefined &&
+      (await this.balance.of(order)) > 0
     );
   }
 
@@ -301,6 +312,14 @@ export class WorkOrdersService {
     // after this check.
     if (to === 'IN_PROGRESS' && (await this.waitingForParts(order))) {
       throw apiError(409, 'PARTS_QUEUED', 'ซ่อมต่อไม่ได้เพราะรออะไหล่');
+    }
+    // AC-31, AC-35. Recording a Payment takes the same lock, so the balance stands.
+    if (to === 'DELIVERED' && (await this.owing(order))) {
+      throw apiError(
+        409,
+        'BALANCE_OUTSTANDING',
+        'คืนเครื่องไม่ได้เพราะยังมียอดค้างชำระ',
+      );
     }
 
     await this.move(actor, order, to, reason);

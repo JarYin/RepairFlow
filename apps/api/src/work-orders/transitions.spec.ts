@@ -72,3 +72,15 @@ it.each([
     expect(allowedStatuses(actor(role), order)).toEqual(expected);
   },
 );
+
+it.each(['COMPLETED', 'CANCELLED'] as const)(
+  'AC-31 does not offer DELIVERED from %s while something is owed',
+  (status) => {
+    const order = { status, technicianUserId: null };
+
+    expect(allowedStatuses(actor('OWNER'), order)).toContain('DELIVERED');
+    expect(
+      allowedStatuses(actor('OWNER'), order, { owing: true }),
+    ).not.toContain('DELIVERED');
+  },
+);
