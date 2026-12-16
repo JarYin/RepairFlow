@@ -61,7 +61,7 @@ Approval มาใน Sprint 4 ดังนั้นบน production ยัง�
 
 | ตั๋ว | เรื่อง | Blocked by | Status |
 |---|---|---|---|
-| [01](issues/01-parts-and-schema.md) | Schema, รายการ Part และหน้ายอด | - | `ready-for-human` |
+| [01](issues/01-parts-and-schema.md) | Schema, รายการ Part และหน้ายอด | - | `resolved` |
 | [02](issues/02-receipt-and-movements.md) | `RECEIPT`, Stock Movement และการตรวจยอด | 01 | `resolved` |
 | [03](issues/03-idempotency-key.md) | `Idempotency-Key` | 02 | `resolved` |
 | [04](issues/04-notifications.md) | โมดูล `notifications` | 01 | `resolved` |
@@ -72,8 +72,8 @@ Approval มาใน Sprint 4 ดังนั้นบน production ยัง�
 | [09](issues/09-return-and-defective-in-work.md) | คืนของ อะไหล่เสียในงาน และชิ้นทดแทน | 07 | `resolved` |
 | [10](issues/10-stock-actions.md) | อะไหล่เสียในคลัง ตรวจ ตัดทิ้ง และปรับยอด | 05 | `resolved` |
 | [11](issues/11-vendor.md) | `VENDOR_SEND` และ `VENDOR_RESOLVE` | 10 | `resolved` |
-| [12](issues/12-failure-table.md) | เทสต์ตารางความล้มเหลวและยอดครบทุกชนิด | 07, 08, 09, 10 | `ready-for-human` |
-| [13](issues/13-close-sprint-3.md) | ปิด Sprint 3 บน production | 06, 12 | `ready-for-human` |
+| [12](issues/12-failure-table.md) | เทสต์ตารางความล้มเหลวและยอดครบทุกชนิด | 07, 08, 09, 10 | `resolved` |
+| [13](issues/13-close-sprint-3.md) | ปิด Sprint 3 บน production | 06, 12 | `resolved` |
 
 ## เวลาและการตัดงาน
 
