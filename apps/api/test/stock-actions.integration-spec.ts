@@ -14,6 +14,7 @@ import {
   expectStockToBalance,
   signUpShop,
   type TestShop,
+  quoted,
 } from './support.js';
 
 let app: INestApplication<App>;
@@ -342,10 +343,11 @@ describe('the queue', () => {
       problemDescription: 'จอไม่ติด',
     });
     expect(order.status).toBe(201);
+    const from = await quoted(admin, shop.id, order.body.id, [
+      { partId, quantity },
+    ]);
     await inShop(() =>
-      app
-        .get(InventoryService)
-        .reserve(shop.ownerId, order.body.id, [{ partId, quantity }]),
+      app.get(InventoryService).reserve(shop.ownerId, order.body.id, from),
     );
   }
 

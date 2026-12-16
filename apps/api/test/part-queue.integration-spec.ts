@@ -18,6 +18,7 @@ import {
   signUpShop,
   type TestShop,
   untilStockIsAwaited,
+  quoted,
 } from './support.js';
 
 let app: INestApplication<App>;
@@ -66,19 +67,19 @@ async function createWorkOrder({ owner }: TestShop = shop) {
 }
 
 // No route reserves until Approval (Sprint 4), so the queue is filled by the service.
-const reserve = (
+const reserve = async (
   workOrderId: string,
   partId: string,
   quantity: number,
   { id, ownerId }: TestShop = shop,
-) =>
-  app
+) => {
+  const from = await quoted(admin, id, workOrderId, [{ partId, quantity }]);
+  return app
     .get(DatabaseService)
     .runInShopTransaction(id, () =>
-      app
-        .get(InventoryService)
-        .reserve(ownerId, workOrderId, [{ partId, quantity }]),
+      app.get(InventoryService).reserve(ownerId, workOrderId, from),
     );
+};
 
 async function received(partId: string, quantity: number) {
   const response = await shop.owner.post(`/api/parts/${partId}/receipts`, {

@@ -14,6 +14,7 @@ import {
   expectStockToBalance,
   signUpShop,
   type TestShop,
+  quoted,
 } from './support.js';
 
 // No route reserves until Approval (Sprint 4), so the Reservations come from the
@@ -92,14 +93,20 @@ async function createWorkOrder() {
   return id;
 }
 
-const reserve = (workOrderId: string, partId: string, quantity: number) =>
-  app
+const reserve = async (
+  workOrderId: string,
+  partId: string,
+  quantity: number,
+) => {
+  const from = await quoted(admin, shop.id, workOrderId, [
+    { partId, quantity },
+  ]);
+  return app
     .get(DatabaseService)
     .runInShopTransaction(shop.id, () =>
-      app
-        .get(InventoryService)
-        .reserve(shop.ownerId, workOrderId, [{ partId, quantity }]),
+      app.get(InventoryService).reserve(shop.ownerId, workOrderId, from),
     );
+};
 
 const partsOf = async (workOrderId: string): Promise<WorkOrderParts> => {
   const response = await shop.owner.get(

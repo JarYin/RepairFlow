@@ -19,7 +19,9 @@ import { ADMIN_URL, APP_TENANT_URL } from './database-urls.js';
 
 const SHOP_TABLES = [
   'access_links',
+  'approvals',
   'audit_logs',
+  'customer_contact_tasks',
   'customers',
   'devices',
   'idempotency_keys',
@@ -27,6 +29,9 @@ const SHOP_TABLES = [
   'notifications',
   'part_requests',
   'parts',
+  'payments',
+  'quotation_items',
+  'quotations',
   'recovery_codes',
   'refresh_tokens',
   'reservations',
@@ -63,13 +68,19 @@ beforeAll(async () => {
   }
 });
 
-// One row in each inventory table. Most of them have no route until later tickets.
+// One row in each inventory and Sprint 4 table. Most have no route until later
+// tickets.
 async function stockRows(shop: TestShop, workOrderId: string) {
-  const { partId } = await seedStock(admin, shop.id, workOrderId);
+  const { partId, quotationItemId } = await seedStock(
+    admin,
+    shop.id,
+    workOrderId,
+  );
   await admin.query(
-    `INSERT INTO part_requests (shop_id, work_order_id, part_id, quantity, queue_position)
-     VALUES ($1, $2, $3, 1, 1)`,
-    [shop.id, workOrderId, partId],
+    `INSERT INTO part_requests (shop_id, work_order_id, part_id,
+       quotation_item_id, quantity, queue_position)
+     VALUES ($1, $2, $3, $4, 1, 1)`,
+    [shop.id, workOrderId, partId, quotationItemId],
   );
   await admin.query(
     `INSERT INTO stock_movements (shop_id, part_id, movement_type, from_bucket,
@@ -86,6 +97,28 @@ async function stockRows(shop: TestShop, workOrderId: string) {
     `INSERT INTO idempotency_keys (shop_id, operation, key, request_hash)
      VALUES ($1, 'RECEIPT', 'k', 'h')`,
     [shop.id],
+  );
+  // The Quotation and its item come with seedStock.
+  const { rows: customers } = await admin.query<{ id: string }>(
+    'SELECT id FROM customers WHERE shop_id = $1',
+    [shop.id],
+  );
+  const customerId = customers[0].id;
+  await admin.query(
+    `INSERT INTO approvals (shop_id, quotation_id, decided_by_customer_id, channel)
+     SELECT $1, quotation_id, $2, 'PORTAL' FROM quotation_items
+      WHERE shop_id = $1 AND id = $3`,
+    [shop.id, customerId, quotationItemId],
+  );
+  await admin.query(
+    `INSERT INTO payments (shop_id, work_order_id, amount_satang, method, received_by_user_id)
+     VALUES ($1, $2, 1, 'CASH', $3)`,
+    [shop.id, workOrderId, shop.ownerId],
+  );
+  await admin.query(
+    `INSERT INTO customer_contact_tasks (shop_id, customer_id, work_order_id, event_type)
+     VALUES ($1, $2, $3, 'e')`,
+    [shop.id, customerId, workOrderId],
   );
 }
 
@@ -175,12 +208,18 @@ it.each(['stock_levels', 'reservations', 'part_requests', 'stock_movements'])(
     );
     const part = rows[0].id;
     const order = orders[0].id;
+    // Their own, so that the Part is the only thing wrong.
+    const { rows: items } = await admin.query<{ id: string }>(
+      'SELECT id FROM quotation_items WHERE shop_id = $1',
+      [shopA.id],
+    );
+    const item = items[0].id;
     const statements = {
       stock_levels: sql`INSERT INTO stock_levels (shop_id, part_id) VALUES (${shopA.id}, ${part})`,
-      reservations: sql`INSERT INTO reservations (shop_id, work_order_id, part_id, quantity)
-                        VALUES (${shopA.id}, ${order}, ${part}, 1)`,
-      part_requests: sql`INSERT INTO part_requests (shop_id, work_order_id, part_id, quantity, queue_position)
-                         VALUES (${shopA.id}, ${order}, ${part}, 1, 2)`,
+      reservations: sql`INSERT INTO reservations (shop_id, work_order_id, part_id, quotation_item_id, quantity)
+                        VALUES (${shopA.id}, ${order}, ${part}, ${item}, 1)`,
+      part_requests: sql`INSERT INTO part_requests (shop_id, work_order_id, part_id, quotation_item_id, quantity, queue_position)
+                         VALUES (${shopA.id}, ${order}, ${part}, ${item}, 1, 2)`,
       stock_movements: sql`INSERT INTO stock_movements (shop_id, part_id, movement_type,
                              from_bucket, to_bucket, quantity, actor_user_id)
                            VALUES (${shopA.id}, ${part}, 'INSPECT_PASS', 'QUARANTINE',
@@ -205,6 +244,80 @@ it('shows a Shop its own row in shops and nothing else', async () => {
 it('gives only an id for a slug, and nothing for one that does not exist', async () => {
   await expect(database.shopIdForSlug(shopB.slug)).resolves.toBe(shopB.id);
   await expect(database.shopIdForSlug('no-such-shop')).resolves.toBeNull();
+});
+
+// Each of the new tables points at rows of its own Shop only.
+it.each<[string, (ids: Record<string, string>) => ReturnType<typeof sql>]>([
+  [
+    'a Quotation for another Work Order',
+    ({ order }) => sql`INSERT INTO quotations (shop_id, work_order_id, status,
+      total_satang, sent_at, expires_at, created_by_user_id)
+      VALUES (${shopA.id}, ${order}, 'APPROVED', 1, now(), now(), ${shopA.ownerId})`,
+  ],
+  [
+    'an item of another Quotation',
+    ({
+      quotation,
+    }) => sql`INSERT INTO quotation_items (shop_id, quotation_id, kind,
+      description, quantity, unit_price_satang)
+      VALUES (${shopA.id}, ${quotation}, 'LABOR', 'x', 1, 1)`,
+  ],
+  [
+    'an Approval of another Quotation',
+    ({
+      quotation,
+      customer,
+    }) => sql`INSERT INTO approvals (shop_id, quotation_id,
+      decided_by_customer_id, channel)
+      VALUES (${shopA.id}, ${quotation}, ${customer}, 'PORTAL')`,
+  ],
+  [
+    'a Payment for another Work Order',
+    ({
+      order,
+    }) => sql`INSERT INTO payments (shop_id, work_order_id, amount_satang,
+      method, received_by_user_id)
+      VALUES (${shopA.id}, ${order}, 1, 'CASH', ${shopA.ownerId})`,
+  ],
+  [
+    'a Contact Task for another Customer',
+    ({
+      customer,
+    }) => sql`INSERT INTO customer_contact_tasks (shop_id, customer_id,
+      event_type) VALUES (${shopA.id}, ${customer}, 'e')`,
+  ],
+  [
+    'a Reservation from another item',
+    ({ ownOrder, ownPart, item }) => sql`INSERT INTO reservations (shop_id,
+      work_order_id, part_id, quotation_item_id, quantity)
+      VALUES (${shopA.id}, ${ownOrder}, ${ownPart}, ${item}, 1)`,
+  ],
+  [
+    'a Part Request from another item',
+    ({ ownOrder, ownPart, item }) => sql`INSERT INTO part_requests (shop_id,
+      work_order_id, part_id, quotation_item_id, quantity, queue_position)
+      VALUES (${shopA.id}, ${ownOrder}, ${ownPart}, ${item}, 1, 9)`,
+  ],
+])('refuses %s', async (_case, statement) => {
+  const first = async (table: string, shopId: string) => {
+    const { rows } = await admin.query<{ id: string }>(
+      `SELECT id FROM ${table} WHERE shop_id = $1 LIMIT 1`,
+      [shopId],
+    );
+    return rows[0].id;
+  };
+  const ids = {
+    order: await first('work_orders', shopB.id),
+    customer: await first('customers', shopB.id),
+    quotation: await first('quotations', shopB.id),
+    item: await first('quotation_items', shopB.id),
+    ownOrder: await first('work_orders', shopA.id),
+    ownPart: await first('parts', shopA.id),
+  };
+
+  await expect(inShop(shopA, statement(ids))).rejects.toMatchObject(
+    refused(FOREIGN_KEY),
+  );
 });
 
 it('refuses a reference into another Shop, which RLS alone would allow', async () => {
@@ -245,6 +358,18 @@ it.each([
   // Only read_at can change.
   ["UPDATE notifications SET body = 'x'"],
   ['UPDATE notifications SET recipient_user_id = id'],
+  // What was sent, approved or received cannot be rewritten.
+  ['UPDATE quotations SET total_satang = 2'],
+  ['UPDATE quotations SET expires_at = now()'],
+  ['DELETE FROM quotations'],
+  ['UPDATE quotation_items SET unit_price_satang = 2'],
+  ['DELETE FROM quotation_items'],
+  ["UPDATE approvals SET channel = 'PHONE'"],
+  ['DELETE FROM approvals'],
+  ['UPDATE payments SET amount_satang = 2'],
+  ['DELETE FROM payments'],
+  ["UPDATE customer_contact_tasks SET event_type = 'x'"],
+  ['DELETE FROM customer_contact_tasks'],
 ])('does not let the app run %s', async (statement) => {
   await expect(inShop(shopA, sql.raw(statement))).rejects.toMatchObject(
     refused(NO_PRIVILEGE),
