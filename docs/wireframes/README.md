@@ -122,7 +122,7 @@ Workflow จาก RECEIVED ถึง DELIVERED ตาม AC-36:
 | AC-15 | [Portal](customer-portal.md), [รายละเอียด](work-order-detail.md) | สถานะเป็น IN_PROGRESS และแสดงยอด Reserved | ใช้งาน | |
 | AC-16 | [รายละเอียด](work-order-detail.md), [คลัง](inventory.md), [Portal](customer-portal.md) | สถานะเป็น WAITING_FOR_PARTS และแสดง Part Request | ใช้งาน | |
 | AC-17 | [Portal](customer-portal.md), [รายละเอียด](work-order-detail.md) | ไม่มีปุ่มตอบเมื่อหมดอายุ และแสดง error เมื่อตอบซ้ำ | ใช้งาน | |
-| AC-18 | [Portal](customer-portal.md), [รายละเอียด](work-order-detail.md) | ปุ่มปฏิเสธ และประวัติการตัดสินใจ | ใช้งาน | Q5 |
+| AC-18 | [Portal](customer-portal.md), [รายละเอียด](work-order-detail.md) | ปุ่มปฏิเสธ และประวัติการตัดสินใจ | ใช้งาน | |
 | AC-19 | [คลัง](inventory.md), [รายละเอียด](work-order-detail.md) | `RECEIPT` และการจัดลำดับคิวของ Owner และแสดงผลการจัดสรรในงาน | ใช้งาน | |
 | AC-20 | [รายละเอียด](work-order-detail.md), [คลัง](inventory.md) | ปุ่มซ่อมต่อแสดงเมื่อไม่มี Part Request ค้าง | ใช้งาน | |
 | AC-21 | [รายละเอียด](work-order-detail.md) | Issue ได้เฉพาะแถวที่มียอด Reserved ของงานนี้ | ใช้งาน | |
@@ -130,11 +130,11 @@ Workflow จาก RECEIVED ถึง DELIVERED ตาม AC-36:
 | AC-23 | [รายละเอียด](work-order-detail.md) | ปุ่ม `RETURN_UNUSED` | ใช้งาน | |
 | AC-24 | [รายละเอียด](work-order-detail.md) | บันทึก Repair Damage พร้อมเหตุผล และขอชิ้นทดแทน | ใช้งาน | |
 | AC-25 | [รายละเอียด](work-order-detail.md), [คลัง](inventory.md) | บันทึก DOA ในงาน และส่งเคลมด้วย `VENDOR_SEND` | ใช้งาน | |
-| AC-26 | [รายละเอียด](work-order-detail.md), [Portal](customer-portal.md) | ส่ง Quotation เพิ่มเติมระหว่าง IN_PROGRESS และ Customer ตอบ | ใช้งาน | Q5 |
+| AC-26 | [รายละเอียด](work-order-detail.md), [Portal](customer-portal.md) | ส่ง Quotation เพิ่มเติมระหว่าง IN_PROGRESS และ Customer ตอบ | ใช้งาน | |
 | AC-27 | [รายละเอียด](work-order-detail.md), [Portal](customer-portal.md) | ปุ่ม COMPLETED และการแจ้ง Customer ตามชนิดบัญชี | ใช้งาน | Q6 |
 | AC-28 | [รายละเอียด](work-order-detail.md), [รายการ](work-order-list.md) | ฟอร์มบันทึกช่องทางและผู้ติดต่อ และตัวกรองงานที่มี Customer Contact Task ค้าง | ใช้งาน | |
 | AC-29 | [รายละเอียด](work-order-detail.md) | ฟอร์ม Payment ยอด วิธีชำระ และผู้รับเงิน | ใช้งาน | |
-| AC-30 | [รายละเอียด](work-order-detail.md) | แสดง Outstanding Balance | ใช้งาน | Q1, Q5 |
+| AC-30 | [รายละเอียด](work-order-detail.md) | แสดง Outstanding Balance | ใช้งาน | Q1 |
 | AC-31 | [รายละเอียด](work-order-detail.md) | ปุ่ม DELIVERED แสดงเมื่อไม่มียอดค้าง และไม่แสดงให้ Technician | ใช้งาน | |
 | AC-32 | [รายละเอียด](work-order-detail.md), [Portal](customer-portal.md) | ไม่มีปุ่มหลัง DELIVERED และ Customer เห็น Status History ครบ | ใช้งาน | |
 | AC-33 | [รายละเอียด](work-order-detail.md) | ปุ่มยกเลิกพร้อมเหตุผล ไม่แสดงให้ Technician และไม่แสดงหลัง COMPLETED | ใช้งาน | |
@@ -149,7 +149,6 @@ Dashboard รองรับเฉพาะกฎร่วม AC-03 และ AC
 | คำถาม | AC | หน้าที่ทำเครื่องหมาย |
 |---|---|---|
 | Q1 | AC-30, AC-35 | รายละเอียด |
-| Q5 | AC-18, AC-26, AC-30 | รายละเอียด, Portal |
 | Q6 | AC-27 | รายละเอียด, Portal |
 
 เมื่อคำถามใดมีคำตอบ ให้แก้เครื่องหมายในหน้าที่ระบุ และลบแถวออกจากตารางนี้

@@ -54,7 +54,7 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 | `customers` | Customer และ Device | `audit-logs` |
 | `inventory` | Part, ยอดตามสถานะ, Reservation, Issue, Part Request, Stock Movement | `users`, `notifications`, `audit-logs` |
 | `work-orders` | Work Order, การเปลี่ยนสถานะ, Status History, รูปภาพ | `customers`, `users`, `inventory`, `notifications`, `audit-logs` |
-| `quotations` | Quotation และ Approval | `work-orders`, `inventory`, `notifications`, `audit-logs` |
+| `quotations` | Quotation และ Approval | `work-orders`, `inventory`, `customers`, `users`, `notifications`, `audit-logs` |
 | `payments` | Payment และ Outstanding Balance | `quotations`, `audit-logs` |
 | `billing` | Subscription, Trial, `PaymentProvider` | `shops`, `audit-logs` |
 | `reports` | Dashboard แบบอ่านอย่างเดียว | อ่านตารางของร้านได้โดยตรง |
@@ -152,7 +152,7 @@ stateDiagram-v2
     RECEIVED --> DIAGNOSING
     DIAGNOSING --> WAITING_FOR_APPROVAL
     WAITING_FOR_APPROVAL --> WAITING_FOR_PARTS: อนุมัติ อะไหล่ไม่พอ
-    WAITING_FOR_APPROVAL --> IN_PROGRESS: อนุมัติ อะไหล่พร้อม
+    WAITING_FOR_APPROVAL --> IN_PROGRESS: อนุมัติ อะไหล่พร้อม หรือปฏิเสธใบเพิ่มเติม
     WAITING_FOR_APPROVAL --> DIAGNOSING: ปฏิเสธ เสนอราคาใหม่
     WAITING_FOR_PARTS --> IN_PROGRESS
     IN_PROGRESS --> WAITING_FOR_PARTS
@@ -187,7 +187,7 @@ stateDiagram-v2
 3. เปลี่ยนสถานะ Work Order เป็น `IN_PROGRESS` หรือ `WAITING_FOR_PARTS`
 4. เขียน Audit Log และ Notification
 
-การปฏิเสธเปลี่ยน Work Order จาก WAITING_FOR_APPROVAL เป็น DIAGNOSING ใน transaction เดียวกับที่บันทึกการปฏิเสธ ส่วนการปฏิเสธ Quotation เพิ่มเติมยังเป็นคำถามเปิด Q5 ใน [PRD](prd.md#คำถามที่-acceptance-criteria-ยังตอบไม่ได้)
+การปฏิเสธเปลี่ยน Work Order จาก WAITING_FOR_APPROVAL เป็น DIAGNOSING ใน transaction เดียวกับที่บันทึกการปฏิเสธ ส่วนการปฏิเสธ Quotation เพิ่มเติมของงานที่มี Approval แล้วเปลี่ยนกลับเป็น IN_PROGRESS เพื่อซ่อมต่อตามใบที่อนุมัติไว้ ([Q5 ใน PRD](prd.md#คำถามที่-acceptance-criteria-ยังตอบไม่ได้))
 
 ## Inventory
 

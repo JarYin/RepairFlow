@@ -146,7 +146,7 @@ RepairFlow ออกแบบสำหรับร้านซ่อมอุป
 - **AC-15** ถ้า Available พอทุกรายการ Part ทั้งหมดถูกจองและ Work Order เป็น IN_PROGRESS
 - **AC-16** ถ้า Available ไม่พอ ให้จองเท่าที่มี ส่วนที่ขาดเกิด Part Request และ Work Order เป็น WAITING_FOR_PARTS
 - **AC-17** Approval ซ้ำ และ Approval ของ Quotation ที่หมดอายุ ไม่สำเร็จและไม่เปลี่ยนข้อมูลใด
-- **AC-18** การปฏิเสธถูกบันทึกในประวัติการตัดสินใจ ไม่เกิด Reservation และ Work Order กลับไป DIAGNOSING ใน transaction เดียวกับที่บันทึกการปฏิเสธ เพื่อเสนอราคาใหม่ ส่วนการปฏิเสธ Quotation เพิ่มเติมยังติด [Q5](#คำถามที่-acceptance-criteria-ยังตอบไม่ได้)
+- **AC-18** การปฏิเสธถูกบันทึกในประวัติการตัดสินใจ ไม่เกิด Reservation และ Work Order กลับไป DIAGNOSING ใน transaction เดียวกับที่บันทึกการปฏิเสธ เพื่อเสนอราคาใหม่ ส่วนการปฏิเสธ Quotation เพิ่มเติม Work Order กลับไป IN_PROGRESS ([Q5](#คำถามที่-acceptance-criteria-ยังตอบไม่ได้))
 
 ### WAITING_FOR_PARTS
 

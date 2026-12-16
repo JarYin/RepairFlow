@@ -63,6 +63,23 @@ export const quotationItemSchema = z.object({
 });
 export type QuotationItem = z.infer<typeof quotationItemSchema>;
 
+/** What a member of staff records of an answer given outside the Portal (AC-13). */
+export const recordAnswerRequestSchema = z.object({
+  channel: decisionChannelSchema.exclude(['PORTAL']),
+});
+export type RecordAnswerRequest = z.infer<typeof recordAnswerRequestSchema>;
+
+/** Who approved or rejected a Quotation, how, and when. */
+export const quotationDecisionSchema = z.object({
+  channel: decisionChannelSchema,
+  /** The Customer's name. */
+  decidedBy: z.string(),
+  /** The staff member who recorded it, or null when the Customer used the Portal. */
+  recordedBy: z.string().nullable(),
+  decidedAt: z.iso.datetime(),
+});
+export type QuotationDecision = z.infer<typeof quotationDecisionSchema>;
+
 export const quotationSchema = z.object({
   id: z.uuid(),
   status: quotationStatusSchema,
@@ -73,5 +90,7 @@ export const quotationSchema = z.object({
   expired: z.boolean(),
   supersededByQuotationId: z.uuid().nullable(),
   items: z.array(quotationItemSchema),
+  /** Null until it is approved or rejected. */
+  decision: quotationDecisionSchema.nullable(),
 });
 export type Quotation = z.infer<typeof quotationSchema>;

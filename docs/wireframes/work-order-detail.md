@@ -32,7 +32,7 @@
 |           Expires * [yyyy-mm-dd]   [Send]{O R}
 |     Reply for Customer{O R}: [Approve] [Reject]
 |           Channel * [Phone/Walk-in/Other v]   Recorded by: Somsri
-|     [ยังไม่ตัดสิน Q5] AC-18, AC-26: ปฏิเสธ Quotation เพิ่มเติมแล้วสถานะไปไหน
+|     AC-18, AC-26: ปฏิเสธฉบับแรกกลับ DIAGNOSING ฉบับเพิ่มเติมกลับ IN_PROGRESS
 |
 |  D. Parts
 |     Part     Needed  Reserved  Part Request  Issued
@@ -57,7 +57,7 @@
 |     Outstanding Balance           1,500.00
 |     Amount * [____]  Method * [v]  Received by: Somsri   [Record]{O R}
 |     [-> DELIVERED]{O R}   shown only when Outstanding Balance = 0
-|     [ยังไม่ตัดสิน Q5] AC-30: Quotation เพิ่มเติมบวกกับฉบับเดิมใน Outstanding Balance หรือไม่
+|     AC-30: Approved Quotation total คือผลรวมทุกฉบับที่อนุมัติ รวมฉบับเพิ่มเติม
 |     [ยังไม่ตัดสิน Q1] AC-30, AC-35: CANCELLED ที่มี Outstanding Balance คืน Device ได้หรือไม่
 |
 |  G. Status History
@@ -127,7 +127,6 @@ AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-08, AC-09, AC-10, AC-11, AC-12, AC-
 | คำถาม | AC | สิ่งที่ขึ้นกับคำตอบ |
 |---|---|---|
 | [ยังไม่ตัดสิน Q1] | AC-30, AC-35 | ปุ่มคืน Device ของ CANCELLED ที่ยังมี Outstanding Balance |
-| [ยังไม่ตัดสิน Q5] | AC-18, AC-26, AC-30 | สูตร Outstanding Balance และสถานะหลังปฏิเสธ Quotation เพิ่มเติม |
 | [ยังไม่ตัดสิน Q6] | AC-27 | ส่วน E ต้องแสดง Task ให้ Customer ที่มี User ด้วยหรือไม่ |
 
 ## เรื่องที่เอกสารยังไม่ได้กำหนด

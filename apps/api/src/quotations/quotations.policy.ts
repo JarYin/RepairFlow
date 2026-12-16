@@ -6,3 +6,6 @@ export const canViewQuotations = ({ role }: Actor) => role !== 'CUSTOMER';
 
 export const canSendQuotation = ({ role }: Actor) =>
   role === 'OWNER' || role === 'RECEPTIONIST';
+
+// Staff-recorded. A Customer's own answer arrives with the Portal.
+export const canRecordAnswer = canSendQuotation;

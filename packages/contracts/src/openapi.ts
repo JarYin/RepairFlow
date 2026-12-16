@@ -30,7 +30,11 @@ import {
   notificationPageSchema,
   unreadNotificationsSchema,
 } from './notifications.js';
-import { quotationSchema, sendQuotationRequestSchema } from './quotations.js';
+import {
+  quotationSchema,
+  recordAnswerRequestSchema,
+  sendQuotationRequestSchema,
+} from './quotations.js';
 import {
   accessLinkSchema,
   invitedUserSchema,
@@ -127,6 +131,8 @@ const ROUTES: [Method, string, Operation][] = [
   ['get', '/api/work-orders/{id}/images/{imageId}', { summary: 'Read a private photo' }],
   ['get', '/api/work-orders/{id}/quotations', { summary: 'Quotations of a Work Order, newest first', response: z.array(quotationSchema) }],
   ['post', '/api/work-orders/{id}/quotations', { summary: 'Send a Quotation, replacing the one still waiting for an answer', status: 201, body: sendQuotationRequestSchema, response: z.array(quotationSchema) }],
+  ['post', '/api/work-orders/{id}/quotations/{quotationId}/approval', { summary: "Record a Customer's Approval, reserving the Parts", status: 201, body: recordAnswerRequestSchema, response: z.array(quotationSchema), idempotent: true }],
+  ['post', '/api/work-orders/{id}/quotations/{quotationId}/rejection', { summary: "Record a Customer's rejection", body: recordAnswerRequestSchema, response: z.array(quotationSchema) }],
   ['get', '/api/work-orders/{id}/parts', { summary: 'Reservations and Part Requests of a Work Order', response: workOrderPartsSchema }],
   ['post', '/api/work-orders/{id}/parts/issues', { summary: 'Issue reserved Parts, all lines or none', status: 201, body: issuePartsRequestSchema, response: workOrderPartsSchema, idempotent: true }],
   ['post', '/api/work-orders/{id}/parts/returns', { summary: 'Return unused issued Parts to Available', status: 201, body: returnPartsRequestSchema, response: workOrderPartsSchema }],

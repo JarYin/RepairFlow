@@ -21,3 +21,18 @@ for (const path of SIGNED_IN_ONLY) {
     expect(response.status()).toBe(401);
   });
 }
+
+// A route that only changes data is asked without an Origin, which the API refuses
+// with 403 before it looks for a session, or changes anything.
+const CHANGES = ["approval", "rejection"].map(
+  (answer) =>
+    `/api/work-orders/00000000-0000-4000-8000-000000000000/quotations/00000000-0000-4000-8000-000000000000/${answer}`,
+);
+
+for (const path of CHANGES) {
+  test(`POST ${path} is there`, async ({ request }) => {
+    const response = await request.post(path);
+
+    expect(response.status()).toBe(403);
+  });
+}

@@ -174,9 +174,9 @@ export async function customerBrowser(
 
 /**
  * An item of an approved Quotation, which every Reservation and Part Request comes
- * from unless it replaces a defective Part. No route approves until ticket 03. A
- * Part of another Shop gives a LABOR item, so that the code under test is what
- * refuses it.
+ * from unless it replaces a defective Part. Written straight to the database, for
+ * tests that are not about Approval. A Part of another Shop gives a LABOR item, so
+ * that the code under test is what refuses it.
  */
 export async function quotationItem(
   admin: Client,
@@ -225,7 +225,7 @@ export const quoted = (
     })),
   );
 
-/** A Part with its levels and one Reservation. No route reserves until Sprint 4. */
+/** A Part with its levels and one Reservation. */
 export async function seedStock(
   admin: Client,
   shopId: string,

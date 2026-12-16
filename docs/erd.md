@@ -359,7 +359,7 @@ erDiagram
 
 - การอนุมัติใช้ `UPDATE quotations ... WHERE status = 'SENT' AND expires_at > now()` ตาม [architecture.md](architecture.md#quotation-และ-approval) ใบหมดอายุจึงไม่ต้องมีสถานะของตัวเอง
 - Staff-recorded Approval คือแถวที่ `channel` ไม่ใช่ `PORTAL` และ `recorded_by_user_id` เป็นพนักงาน
-- Outstanding Balance คำนวณจากผลรวม `total_satang` ของ Quotation ที่ได้รับ Approval ลบผลรวม `payments.amount_satang` ไม่เก็บเป็นคอลัมน์ และถือว่า Quotation ที่เสนอเพิ่มระหว่างซ่อมเป็นยอดบวกเพิ่มจนกว่า[Q5 ใน PRD](prd.md#คำถามที่-acceptance-criteria-ยังตอบไม่ได้)จะตอบเป็นอย่างอื่น
+- Outstanding Balance คำนวณจากผลรวม `total_satang` ของ Quotation ที่ได้รับ Approval ลบผลรวม `payments.amount_satang` ไม่เก็บเป็นคอลัมน์ โดย Quotation ที่เสนอเพิ่มระหว่างซ่อมเป็นยอดบวกเพิ่ม ([Q5 ใน PRD](prd.md#คำถามที่-acceptance-criteria-ยังตอบไม่ได้))
 
 ### Inventory
 
