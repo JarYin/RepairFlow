@@ -15,7 +15,7 @@
 - [x] Technician ส่งไม่ได้ Customer ถูกปฏิเสธ (AC-11, AC-03)
 - [x] contract ใน `packages/contracts` และ OpenAPI อัปเดต
 - [x] เทสต์: สิทธิ์แบบ matrix, อีกร้านเข้าถึงไม่ได้, ส่งจากสถานะอื่นถูกปฏิเสธโดยไม่เกิดอะไรเลย, ฉบับใหม่แทนฉบับเดิม และ error กลาง transaction ไม่เหลืออะไร
-- [ ] เพิ่ม route ใน smoke test, merge และ deploy
+- [x] เพิ่ม route ใน smoke test, merge และ deploy
 
 ## Comments
 
