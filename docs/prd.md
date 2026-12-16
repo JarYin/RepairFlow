@@ -237,12 +237,12 @@ RepairFlow ออกแบบสำหรับร้านซ่อมอุป
 
 | รหัส | คำถาม | กระทบ |
 |---|---|---|
-| Q1 | CANCELLED เปลี่ยนเป็น DELIVERED ได้หรือไม่ถ้ายังมี Outstanding Balance เช่น Quotation ได้รับ Approval แล้วยกเลิกก่อนจ่าย แผนภาพไม่มีเงื่อนไขยอดค้างที่เส้นนี้ แต่กฎใน GLOSSARY และ architecture ห้าม Delivered ทุกกรณี | AC-30, AC-35 |
+| Q1 | ปิดแล้ว 16 ธ.ค. 2569: งาน CANCELLED คิดเงินเฉพาะ Part ที่เบิกไปแล้วตามราคาใน Quotation ที่ได้รับ Approval ไม่คิดค่าแรง และห้าม DELIVERED ถ้ายังค้าง ([Sprint 4](../.scratch/sprint-04-quotation-portal-payment/spec.md)) | AC-30, AC-35 |
 | Q2 | ปิดแล้ว 1 พ.ย. 2569: Owner และ Receptionist เปลี่ยนเป็น DELIVERED, ยกเลิก Work Order และมอบหมาย Technician | AC-09, AC-31, AC-33, AC-36 |
 | Q3 | ปิดแล้ว 1 พ.ย. 2569: การส่ง Quotation เปลี่ยน Work Order เป็น WAITING_FOR_APPROVAL ในตัว | AC-11 |
 | Q4 | ปิดแล้ว 8 ธ.ค. 2569: ให้คนกด และกดได้เมื่องานไม่มี Part Request ที่รอคิว | AC-20 |
-| Q5 | Quotation เพิ่มเติมระหว่าง IN_PROGRESS บวกกับฉบับเดิมใน Outstanding Balance หรือไม่ และถ้าถูกปฏิเสธ Work Order ต้องกลับ DIAGNOSING เหมือนฉบับแรกหรือไม่ ทั้งที่มี Approval และ Part ที่เบิกแล้ว | AC-18, AC-26, AC-30 |
-| Q6 | Customer ที่มี User แต่ยังไม่รับทราบเหตุการณ์ต้องเกิด Customer Contact Task หรือไม่ GLOSSARY ระบุว่าต้องเกิด แต่ architecture ระบุเฉพาะ Customer ที่ไม่มีบัญชี และไม่มี scheduler ให้ตรวจ | AC-27 |
+| Q5 | ปิดแล้ว 16 ธ.ค. 2569: Quotation เพิ่มเติมบวกกับฉบับเดิมใน Outstanding Balance และถ้าถูกปฏิเสธ Work Order กลับ IN_PROGRESS ส่วนการปฏิเสธฉบับแรกยังกลับ DIAGNOSING | AC-18, AC-26, AC-30 |
+| Q6 | ปิดแล้ว 16 ธ.ค. 2569: Customer ที่มี User ได้ Notification อย่างเดียว ไม่เกิด Customer Contact Task | AC-27 |
 | Q7 | ปิดแล้ว 8 ธ.ค. 2569: จองเท่าที่มี และเฉพาะส่วนที่ขาดเข้าคิว | AC-16 |
 | Q8 | ปิดแล้ว 1 พ.ย. 2569: เจ้าของโปรเจกต์ให้เหตุผลไว้ใน[ฟีเจอร์ที่เลือกไม่ทำ](#ฟีเจอร์ที่เลือกไม่ทำ) | ฟีเจอร์ที่เลือกไม่ทำ |
 | Q9 | ปิดแล้ว 8 ธ.ค. 2569: ทั้งตอนยกเลิกและ COMPLETED ให้ `RELEASE` ยอดที่ยังไม่เบิก และยกเลิก Part Request ที่ค้าง | AC-27, AC-34 |
