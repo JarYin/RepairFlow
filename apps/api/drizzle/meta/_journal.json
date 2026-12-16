@@ -36,6 +36,13 @@
       "when": 1796744015866,
       "tag": "0004_idempotency_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797430233206,
+      "tag": "0005_quotations_and_payments",
+      "breakpoints": true
     }
   ]
 }

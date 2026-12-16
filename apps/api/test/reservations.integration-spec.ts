@@ -4,10 +4,7 @@ import type { NotificationPage } from '@repairflow/contracts';
 import type { Client } from 'pg';
 import type { App } from 'supertest/types.js';
 import { DatabaseService } from '../src/database/database.service.js';
-import {
-  InventoryService,
-  type ReservationLine,
-} from '../src/inventory/inventory.service.js';
+import { InventoryService } from '../src/inventory/inventory.service.js';
 import {
   StockLedgerService,
   type StockMove,
@@ -24,6 +21,7 @@ import {
   signUpShop,
   type TestShop,
   untilStockIsAwaited,
+  quoted,
 } from './support.js';
 
 // No route reserves until Approval (Sprint 4), so these call the inventory service.
@@ -86,10 +84,15 @@ async function received(partId: string, quantity: number, to = 'AVAILABLE') {
   return response.body;
 }
 
-const reserve = (workOrderId: string, lines: ReservationLine[]) =>
-  inShop(() =>
-    app.get(InventoryService).reserve(shop.ownerId, workOrderId, lines),
+const reserve = async (
+  workOrderId: string,
+  lines: { partId: string; quantity: number }[],
+) => {
+  const from = await quoted(admin, shop.id, workOrderId, lines);
+  return inShop(() =>
+    app.get(InventoryService).reserve(shop.ownerId, workOrderId, from),
   );
+};
 
 /** What the Part's levels, Reservations, queue and movements now say. */
 async function stockOf(partId: string) {
@@ -218,6 +221,23 @@ describe('reserving for a Work Order', () => {
     });
   });
 
+  it('keeps the Quotation item when the queue is given stock later', async () => {
+    const part = await createPart();
+    const order = await createWorkOrder();
+    await reserve(order.id, [{ partId: part.id, quantity: 2 }]);
+
+    await received(part.id, 2);
+
+    const { rows } = await admin.query<{ same: boolean }>(
+      `SELECT r.quotation_item_id = p.quotation_item_id AS same
+         FROM reservations r
+         JOIN part_requests p ON (p.shop_id, p.id) = (r.shop_id, r.part_request_id)
+        WHERE r.part_id = $1`,
+      [part.id],
+    );
+    expect(rows).toEqual([{ same: true }]);
+  });
+
   it("does not reserve another Shop's Part, nor anything else with it", async () => {
     const mine = await createPart();
     await received(mine.id, 1);
@@ -247,11 +267,13 @@ describe('reserving for a Work Order', () => {
     await received(part.id, 1);
     const order = await createWorkOrder();
 
+    const from = await quoted(admin, shop.id, order.id, [
+      { partId: part.id, quantity: 2 },
+    ]);
+
     await expect(
       inShop(async () => {
-        await app
-          .get(InventoryService)
-          .reserve(shop.ownerId, order.id, [{ partId: part.id, quantity: 2 }]);
+        await app.get(InventoryService).reserve(shop.ownerId, order.id, from);
         throw new Error('the caller fails');
       }),
     ).rejects.toThrow('the caller fails');
@@ -556,10 +578,12 @@ describe('telling who carries the repair on (AC-19)', () => {
 });
 
 describe('requests at the same time', () => {
-  const reserveOne = (workOrderId: string, partId: string) =>
-    app
-      .get(InventoryService)
-      .reserve(shop.ownerId, workOrderId, [{ partId, quantity: 1 }]);
+  const reserveOne = async (workOrderId: string, partId: string) => {
+    const from = await quoted(admin, shop.id, workOrderId, [
+      { partId, quantity: 1 },
+    ]);
+    return app.get(InventoryService).reserve(shop.ownerId, workOrderId, from);
+  };
 
   it('gives the last Part to one of two Work Orders and queues the other', async () => {
     const part = await createPart();

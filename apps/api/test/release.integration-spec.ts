@@ -19,6 +19,7 @@ import {
   type TestShop,
   untilStockIsAwaited,
   untilWorkOrderIsAwaited,
+  quoted,
 } from './support.js';
 
 let app: INestApplication<App>;
@@ -96,12 +97,18 @@ async function receive(partId: string, quantity: number) {
   expect(response.status).toBe(201);
 }
 
-const reserve = (workOrderId: string, partId: string, quantity: number) =>
-  inShop(() =>
-    app
-      .get(InventoryService)
-      .reserve(shop.ownerId, workOrderId, [{ partId, quantity }]),
+const reserve = async (
+  workOrderId: string,
+  partId: string,
+  quantity: number,
+) => {
+  const from = await quoted(admin, shop.id, workOrderId, [
+    { partId, quantity },
+  ]);
+  return inShop(() =>
+    app.get(InventoryService).reserve(shop.ownerId, workOrderId, from),
   );
+};
 
 async function reservationOf(workOrderId: string, partId: string) {
   const { rows } = await admin.query(

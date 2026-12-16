@@ -42,7 +42,12 @@ export interface Demand {
   partId: string;
   workOrderId: string;
   quantity: number;
-  /** For a replacement: the MARK_DEFECTIVE of the Part it replaces. */
+  /**
+   * Where it comes from, exactly one of the two (the database refuses otherwise):
+   * the approved Quotation item, or for a replacement the MARK_DEFECTIVE of the
+   * Part it replaces.
+   */
+  quotationItemId?: string | null;
   replacesMovementId?: string | null;
   actorUserId: string;
 }
@@ -255,7 +260,7 @@ export class StockLedgerService {
     let left = available;
     for (const request of queue) {
       if (left === 0) break;
-      const { workOrderId, replacesMovementId } = request;
+      const { workOrderId, quotationItemId, replacesMovementId } = request;
       const waiting = request.quantity - request.allocatedQuantity;
       const quantity = Math.min(waiting, left);
       left -= quantity;
@@ -263,6 +268,7 @@ export class StockLedgerService {
       await this.setAside({
         partId,
         workOrderId,
+        quotationItemId,
         replacesMovementId,
         partRequestId: request.id,
         quantity,

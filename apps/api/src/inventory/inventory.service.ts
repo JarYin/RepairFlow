@@ -50,12 +50,11 @@ import { StockLedgerService } from './stock-ledger.service.js';
 
 export const MOVEMENT_PAGE_SIZE = 20;
 
-export interface ReservationLine {
-  partId: string;
-  quantity: number;
-  /** For a replacement: the MARK_DEFECTIVE of the Part it replaces. */
-  replacesMovementId?: string;
-}
+/** A line is for an approved Quotation item, or replaces a defective Part. */
+export type ReservationLine = { partId: string; quantity: number } & (
+  | { quotationItemId: string; replacesMovementId?: never }
+  | { replacesMovementId: string; quotationItemId?: never }
+);
 
 type PartRecord = typeof parts.$inferSelect;
 type LevelRecord = typeof stockLevels.$inferSelect;

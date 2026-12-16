@@ -7,6 +7,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { DatabaseService } from '../src/database/database.service.js';
+import type { ReservationLine } from '../src/inventory/inventory.service.js';
 import { StockLedgerService } from '../src/inventory/stock-ledger.service.js';
 import { hashPassword } from '../src/users/secrets.js';
 import { ADMIN_URL } from './database-urls.js';
@@ -171,12 +172,69 @@ export async function customerBrowser(
   return browser;
 }
 
+/**
+ * An item of an approved Quotation, which every Reservation and Part Request comes
+ * from unless it replaces a defective Part. No route approves until ticket 03. A
+ * Part of another Shop gives a LABOR item, so that the code under test is what
+ * refuses it.
+ */
+export async function quotationItem(
+  admin: Client,
+  shopId: string,
+  workOrderId: string,
+  partId: string,
+): Promise<string> {
+  const quotationId = randomUUID();
+  const itemId = randomUUID();
+  await admin.query(
+    `INSERT INTO quotations (shop_id, id, work_order_id, status, total_satang,
+       sent_at, expires_at, created_by_user_id)
+     SELECT $1, $2, $3, 'APPROVED', 1, now(), now() + interval '1 day', id
+       FROM users WHERE shop_id = $1 AND role = 'OWNER' LIMIT 1`,
+    [shopId, quotationId, workOrderId],
+  );
+  await admin.query(
+    `INSERT INTO quotation_items (shop_id, id, quotation_id, kind, part_id,
+       description, quantity, unit_price_satang)
+     SELECT $1, $2, $3,
+            (CASE WHEN p.id IS NULL THEN 'LABOR' ELSE 'PART' END)::quotation_item_kind,
+            p.id, 'item', 1, 1
+       FROM (SELECT) AS one
+       LEFT JOIN parts p ON p.shop_id = $1 AND p.id = $4`,
+    [shopId, itemId, quotationId, partId],
+  );
+  return itemId;
+}
+
+/** These lines as an Approval would ask for them, each from its own item. */
+export const quoted = (
+  admin: Client,
+  shopId: string,
+  workOrderId: string,
+  lines: { partId: string; quantity: number }[],
+): Promise<ReservationLine[]> =>
+  Promise.all(
+    lines.map(async (line) => ({
+      ...line,
+      quotationItemId: await quotationItem(
+        admin,
+        shopId,
+        workOrderId,
+        line.partId,
+      ),
+    })),
+  );
+
 /** A Part with its levels and one Reservation. No route reserves until Sprint 4. */
 export async function seedStock(
   admin: Client,
   shopId: string,
   workOrderId: string,
-): Promise<{ partId: string; reservationId: string }> {
+): Promise<{
+  partId: string;
+  reservationId: string;
+  quotationItemId: string;
+}> {
   const partId = randomUUID();
   const reservationId = randomUUID();
   await admin.query(
@@ -188,12 +246,19 @@ export async function seedStock(
     'INSERT INTO stock_levels (shop_id, part_id) VALUES ($1, $2)',
     [shopId, partId],
   );
-  await admin.query(
-    `INSERT INTO reservations (shop_id, id, work_order_id, part_id, quantity)
-     VALUES ($1, $2, $3, $4, 1)`,
-    [shopId, reservationId, workOrderId, partId],
+  const quotationItemId = await quotationItem(
+    admin,
+    shopId,
+    workOrderId,
+    partId,
   );
-  return { partId, reservationId };
+  await admin.query(
+    `INSERT INTO reservations (shop_id, id, work_order_id, part_id,
+       quotation_item_id, quantity)
+     VALUES ($1, $2, $3, $4, $5, 1)`,
+    [shopId, reservationId, workOrderId, partId, quotationItemId],
+  );
+  return { partId, reservationId, quotationItemId };
 }
 
 /** Where the Shop's stock levels disagree with its Stock Movements. */

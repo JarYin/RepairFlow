@@ -4,6 +4,8 @@ import { CustomersModule } from './customers/customers.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
+import { QuotationsModule } from './quotations/quotations.module.js';
 import { SpikeModule } from './spike/spike.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WorkOrdersModule } from './work-orders/work-orders.module.js';
@@ -19,6 +21,8 @@ const spikeModules = process.env.SPIKE_ENABLED === 'true' ? [SpikeModule] : [];
     WorkOrdersModule,
     InventoryModule,
     NotificationsModule,
+    QuotationsModule,
+    PaymentsModule,
     HealthModule,
     ...spikeModules,
   ],

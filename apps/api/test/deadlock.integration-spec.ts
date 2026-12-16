@@ -12,6 +12,7 @@ import {
   expectStockToBalance,
   signUpShop,
   type TestShop,
+  quoted,
 } from './support.js';
 
 // A deadlock (40P01) runs the whole transaction again, on the routes that ask for it.
@@ -68,13 +69,17 @@ async function reservedPair() {
     expect(received.status).toBe(201);
     partIds.push(part.body.id);
   }
-  await app.get(DatabaseService).runInShopTransaction(shop.id, () =>
-    app.get(InventoryService).reserve(
-      shop.ownerId,
-      workOrderId,
-      partIds.map((partId) => ({ partId, quantity: 1 })),
-    ),
+  const from = await quoted(
+    admin,
+    shop.id,
+    workOrderId,
+    partIds.map((partId) => ({ partId, quantity: 1 })),
   );
+  await app
+    .get(DatabaseService)
+    .runInShopTransaction(shop.id, () =>
+      app.get(InventoryService).reserve(shop.ownerId, workOrderId, from),
+    );
   await admin.query(
     `UPDATE work_orders SET status = 'IN_PROGRESS' WHERE id = $1`,
     [workOrderId],

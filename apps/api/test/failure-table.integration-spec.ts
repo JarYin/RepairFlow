@@ -20,6 +20,7 @@ import {
   expectStockToBalance,
   signUpShop,
   type TestShop,
+  quoted,
 } from './support.js';
 
 // docs/architecture.md, "การรับมือความล้มเหลว": every row of the table, and the
@@ -117,15 +118,17 @@ async function createWorkOrder() {
 
 // No route reserves until Approval (Sprint 4), so the Reservations come from the
 // inventory service.
-const reserve = (
+const reserve = async (
   workOrderId: string,
   lines: { partId: string; quantity: number }[],
-) =>
-  app
+) => {
+  const from = await quoted(admin, shop.id, workOrderId, lines);
+  return app
     .get(DatabaseService)
     .runInShopTransaction(shop.id, () =>
-      app.get(InventoryService).reserve(shop.ownerId, workOrderId, lines),
+      app.get(InventoryService).reserve(shop.ownerId, workOrderId, from),
     );
+};
 
 const partsOf = async (workOrderId: string): Promise<WorkOrderParts> => {
   const response = await shop.owner.get(

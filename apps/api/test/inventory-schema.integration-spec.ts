@@ -21,6 +21,7 @@ let shop: TestShop;
 let partId: string;
 let workOrderId: string;
 let reservationId: string;
+let quotationItemId: string;
 const pool = new Pool({
   connectionString: APP_TENANT_URL,
 });
@@ -60,7 +61,11 @@ beforeAll(async () => {
   });
   expect(opened.status).toBe(201);
   workOrderId = opened.body.id;
-  ({ partId, reservationId } = await seedStock(admin, shop.id, workOrderId));
+  ({ partId, reservationId, quotationItemId } = await seedStock(
+    admin,
+    shop.id,
+    workOrderId,
+  ));
 });
 
 afterAll(async () => {
@@ -262,6 +267,7 @@ describe('reservations and part_requests', () => {
     shop_id: shop.id,
     work_order_id: workOrderId,
     part_id: partId,
+    quotation_item_id: quotationItemId,
     quantity: 3,
     ...change,
   });
@@ -305,10 +311,44 @@ describe('reservations and part_requests', () => {
         shop_id: shop.id,
         work_order_id: workOrderId,
         part_id: partId,
+        quotation_item_id: quotationItemId,
         quantity: 3,
         queue_position: 1,
         ...change,
       }),
     ).resolves.toBe(CHECK);
   });
+
+  // From an approved Quotation item, or replacing a defective Part: never both.
+  it.each(['reservations', 'part_requests'])(
+    '%s come from a Quotation item or replace a Part, never neither nor both',
+    async (table) => {
+      const row = {
+        ...reservation({}),
+        ...(table === 'part_requests' && { queue_position: 1 }),
+      };
+      const { rows } = await admin.query<{ id: string }>(
+        `INSERT INTO stock_movements (shop_id, part_id, movement_type, from_bucket,
+           to_bucket, quantity, defect_reason, unit_cost_satang, actor_user_id)
+         VALUES ($1, $2, 'MARK_DEFECTIVE', 'AVAILABLE', 'QUARANTINE', 1, 'DOA', 1, $3)
+         RETURNING id`,
+        [shop.id, partId, shop.ownerId],
+      );
+      const movementId = rows[0].id;
+
+      await expect(
+        refusal(table, { ...row, quotation_item_id: null }),
+      ).resolves.toBe(CHECK);
+      await expect(
+        refusal(table, { ...row, replaces_movement_id: movementId }),
+      ).resolves.toBe(CHECK);
+      await expect(
+        refusal(table, {
+          ...row,
+          quotation_item_id: null,
+          replaces_movement_id: movementId,
+        }),
+      ).resolves.toBeNull();
+    },
+  );
 });
