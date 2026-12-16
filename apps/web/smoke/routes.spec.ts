@@ -10,6 +10,8 @@ const SIGNED_IN_ONLY = [
   "/api/part-requests",
   "/api/notifications",
   "/api/work-orders/00000000-0000-4000-8000-000000000000/parts",
+  // Sprint 4
+  "/api/work-orders/00000000-0000-4000-8000-000000000000/quotations",
 ];
 
 for (const path of SIGNED_IN_ONLY) {

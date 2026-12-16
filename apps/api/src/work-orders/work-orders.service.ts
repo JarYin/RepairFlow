@@ -60,6 +60,13 @@ const isOverdue = (timezone: string) =>
 const startOfDay = (day: string, timezone: string) =>
   sql`((${day}::date)::timestamp AT TIME ZONE ${timezone})`;
 
+const invalidTransition = (from: WorkOrderStatus, to: WorkOrderStatus) =>
+  apiError(
+    409,
+    'INVALID_TRANSITION',
+    `เปลี่ยนสถานะจาก ${from} เป็น ${to} ไม่ได้`,
+  );
+
 @Injectable()
 export class WorkOrdersService {
   constructor(
@@ -284,11 +291,7 @@ export class WorkOrdersService {
     const order = await this.find(id, { lock: true });
     const transition = TRANSITIONS[order.status][to];
     if (transition?.trigger !== 'manual') {
-      throw apiError(
-        409,
-        'INVALID_TRANSITION',
-        `เปลี่ยนสถานะจาก ${order.status} เป็น ${to} ไม่ได้`,
-      );
+      throw invalidTransition(order.status, to);
     }
     forbidUnless(mayMake(actor, order, transition));
     if (to === 'CANCELLED' && !reason) {
@@ -300,6 +303,17 @@ export class WorkOrdersService {
       throw apiError(409, 'PARTS_QUEUED', 'ซ่อมต่อไม่ได้เพราะรออะไหล่');
     }
 
+    await this.move(actor, order, to, reason);
+    return this.detail(actor, id);
+  }
+
+  private async move(
+    actor: Actor,
+    order: WorkOrderRecord,
+    to: WorkOrderStatus,
+    reason?: string,
+  ): Promise<void> {
+    const { id, status: from } = order;
     await this.database.tx
       .update(workOrders)
       .set({
@@ -307,16 +321,29 @@ export class WorkOrdersService {
         ...(to === 'CANCELLED' && { cancellationReason: reason }),
       })
       .where(eq(workOrders.id, id));
-    await this.addHistory(actor, id, order.status, to, reason);
+    await this.addHistory(actor, id, from, to, reason);
     // The repair is over either way, so its unused stock goes to who is waiting.
     if (to === 'CANCELLED' || to === 'COMPLETED') {
       await this.inventory.release(actor.userId, id);
     }
-    await this.record(actor, id, 'work_order.status_changed', {
-      from: order.status,
-      to,
-    });
-    return this.detail(actor, id);
+    await this.record(actor, id, 'work_order.status_changed', { from, to });
+  }
+
+  /**
+   * The moves that only sending or answering a Quotation makes, written with their
+   * Status History and Audit Log. For `quotations`, so the permission check is the
+   * caller's. The caller also holds the lock `find` takes, and `order` is what it read
+   * under it.
+   */
+  async moveByQuotation(
+    actor: Actor,
+    order: WorkOrderRecord,
+    to: WorkOrderStatus,
+  ): Promise<void> {
+    if (TRANSITIONS[order.status][to]?.trigger !== 'quotation') {
+      throw invalidTransition(order.status, to);
+    }
+    await this.move(actor, order, to);
   }
 
   async assignTechnician(

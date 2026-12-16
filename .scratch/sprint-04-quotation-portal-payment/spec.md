@@ -65,7 +65,7 @@ AC ที่ตรวจรับได้ใน Sprint นี้คือ AC-11
 | ตั๋ว | เรื่อง | Blocked by | Status |
 |---|---|---|---|
 | [01](issues/01-schema-and-route-smoke.md) | Schema ของ Sprint 4 และ smoke test ของ route ใหม่ | - | `ready-for-human` |
-| [02](issues/02-quotations.md) | ออก ส่ง และแทนฉบับของ Quotation | 01 | `ready-for-agent` |
+| [02](issues/02-quotations.md) | ออก ส่ง และแทนฉบับของ Quotation | 01 | `ready-for-human` |
 | [03](issues/03-approval-and-rejection.md) | Approval และการปฏิเสธ | 02 | `ready-for-human` |
 | [04](issues/04-payments-and-delivery.md) | Payment, Outstanding Balance และ DELIVERED | 03 | `ready-for-human` |
 | [05](issues/05-completed-notice-and-contact-task.md) | แจ้ง Customer ตอน COMPLETED และ Customer Contact Task | 01 | `ready-for-agent` |
