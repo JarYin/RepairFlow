@@ -125,6 +125,17 @@ export class QuotationsService {
       }));
   }
 
+  /**
+   * `order` was read before the answer moved the Work Order, so `canAnswer` is worked
+   * out from the Work Order as it is now. The caller has checked that it is theirs.
+   */
+  private async portalViewAfterAnswer(
+    order: WorkOrderRecord,
+    sent: Quotation[],
+  ): Promise<PortalQuotation[]> {
+    return this.portalView(await this.workOrders.find(order.id), sent);
+  }
+
   async send(
     actor: Actor,
     workOrderId: string,
@@ -259,7 +270,7 @@ export class QuotationsService {
         const order = await this.workOrders.findOwn(actor, workOrderId, {
           lock: true,
         });
-        return this.portalView(
+        return this.portalViewAfterAnswer(
           order,
           await this.approveOf(
             actor,
@@ -350,7 +361,7 @@ export class QuotationsService {
     const order = await this.workOrders.findOwn(actor, workOrderId, {
       lock: true,
     });
-    return this.portalView(
+    return this.portalViewAfterAnswer(
       order,
       await this.rejectOf(actor, order, quotationId, 'PORTAL'),
     );
