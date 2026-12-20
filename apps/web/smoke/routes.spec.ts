@@ -32,6 +32,7 @@ const CHANGES = [
 ].map(
   (path) => `/api/work-orders/00000000-0000-4000-8000-000000000000/${path}`,
 );
+CHANGES.push("/api/customers/00000000-0000-4000-8000-000000000000/access-link");
 
 for (const path of CHANGES) {
   test(`POST ${path} is there`, async ({ request }) => {

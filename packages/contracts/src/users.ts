@@ -19,12 +19,14 @@ export const updateUserRequestSchema = z.object({
 });
 export type UpdateUserRequest = z.infer<typeof updateUserRequestSchema>;
 
+export const userStatusSchema = z.enum(['INVITED', 'ACTIVE', 'DISABLED']);
+
 export const userSchema = z.object({
   id: z.uuid(),
   displayName: z.string(),
   loginId: z.string(),
   role: userRoleSchema,
-  status: z.enum(['INVITED', 'ACTIVE', 'DISABLED']),
+  status: userStatusSchema,
 });
 export type User = z.infer<typeof userSchema>;
 

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { requiredText } from './common.js';
 import { customerSchema, deviceSchema } from './customers.js';
-import { technicianSchema } from './users.js';
+import { technicianSchema, userStatusSchema } from './users.js';
 
 export const workOrderStatusSchema = z.enum([
   'RECEIVED',
@@ -98,6 +98,8 @@ export const workOrderDetailSchema = workOrderSummarySchema.extend({
     }),
   ),
   images: z.array(z.object({ id: z.uuid() })),
+  // The Customer's User for the Portal, or null while there is none.
+  customerUser: z.object({ status: userStatusSchema }).nullable(),
   // WAITING_FOR_PARTS with a Part Request still queued, so the repair cannot carry on.
   waitingForParts: z.boolean(),
   // What this caller may do now, so the Web shows buttons without repeating the rules.
@@ -107,6 +109,8 @@ export const workOrderDetailSchema = workOrderSummarySchema.extend({
     assignTechnician: z.boolean(),
     editRepairNotes: z.boolean(),
     addImage: z.boolean(),
+    // Issue an invite or reset link for the Customer's User.
+    inviteCustomer: z.boolean(),
   }),
 });
 export type WorkOrderDetail = z.infer<typeof workOrderDetailSchema>;

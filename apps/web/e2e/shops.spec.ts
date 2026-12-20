@@ -72,9 +72,15 @@ async function invite(
   return page;
 }
 
-async function openWorkOrder(page: Page, customer: string, photo = false) {
+async function openWorkOrder(
+  page: Page,
+  customer: string,
+  photo = false,
+  phone?: string,
+) {
   await page.goto("/work-orders/new");
   await page.getByLabel("ชื่อ Customer *").fill(customer);
+  if (phone) await page.getByLabel("เบอร์โทร").fill(phone);
   await page.getByLabel("รุ่น *").fill("iPhone 13");
   await page.getByLabel("อาการเสีย *").fill("จอไม่ติด");
   if (photo) await page.getByLabel(/^รูปภาพ/).setInputFiles(PHOTO);
@@ -153,6 +159,70 @@ test("front desk and Technician take a Work Order through its statuses", async (
 
   const history = receptionist.getByRole("list", { name: "Status History" });
   await expect(history.getByRole("listitem")).toHaveCount(4);
+});
+
+test("a Customer is invited, sets a password and lands in the Portal, not the staff pages", async ({
+  browser,
+}) => {
+  const { page: owner, slug } = await signUp(browser);
+  const receptionist = await invite(browser, owner, "somsri", "RECEPTIONIST");
+  const technician = await invite(browser, owner, "krit", "TECHNICIAN");
+  const path = await openWorkOrder(receptionist, "สมชาย", false, "081-234-5678");
+  await expect(receptionist.getByText("(ยังไม่มี User)")).toBeVisible();
+  // Only the front desk invites.
+  await technician.goto(path);
+  await expect(technician.getByText("(ยังไม่มี User)")).toBeVisible();
+  await expect(
+    technician.getByRole("button", { name: "เชิญ Customer" }),
+  ).toHaveCount(0);
+
+  await receptionist.getByRole("button", { name: "เชิญ Customer" }).click();
+  await expect(receptionist.getByText("(มี User รอรับคำเชิญ)")).toBeVisible();
+  const first = await receptionist.getByLabel("ลิงก์", { exact: true }).inputValue();
+  // A new link replaces the one before it.
+  await receptionist.getByRole("button", { name: "ออกลิงก์ใหม่" }).click();
+  await expect
+    .poll(() => receptionist.getByLabel("ลิงก์", { exact: true }).inputValue())
+    .not.toBe(first);
+  const link = await receptionist.getByLabel("ลิงก์", { exact: true }).inputValue();
+
+  const old = await newPage(browser);
+  await old.goto(first);
+  await old.getByLabel("รหัสผ่านใหม่").fill(PASSWORD);
+  await old.getByRole("button", { name: "บันทึกและเข้าใช้งาน" }).click();
+  await expect(old.getByText("ลิงก์นี้ใช้แล้ว")).toBeVisible();
+
+  const customer = await newPage(browser);
+  await customer.goto(link);
+  await customer.getByLabel("รหัสผ่านใหม่").fill(PASSWORD);
+  await customer.getByRole("button", { name: "บันทึกและเข้าใช้งาน" }).click();
+  await expect(customer).toHaveURL(/\/portal$/);
+  await expect(
+    customer.getByRole("heading", { name: "งานซ่อมของฉัน" }),
+  ).toBeVisible();
+
+  // The staff pages send a Customer back, and the API refuses what they ask for.
+  await customer.goto("/work-orders");
+  await expect(customer).toHaveURL(/\/portal$/);
+  expect((await customer.request.get("/api/work-orders")).status()).toBe(403);
+  expect((await customer.request.get(`/api${path}`)).status()).toBe(403);
+
+  // Signing in again goes to the Portal too, with the phone as the name.
+  await customer.getByRole("button", { name: "ออกจากระบบ" }).click();
+  await expect(customer).toHaveURL(`/s/${slug}/login`);
+  await customer.getByLabel("ชื่อผู้ใช้").fill("0812345678");
+  await customer.getByLabel("รหัสผ่าน").fill(PASSWORD);
+  await customer.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
+  await expect(customer).toHaveURL(/\/portal$/);
+
+  await receptionist.goto(path);
+  await expect(receptionist.getByText("(มี User แล้ว)")).toBeVisible();
+  await expect(
+    receptionist.getByRole("button", { name: "ออกลิงก์ reset รหัสผ่าน" }),
+  ).toBeVisible();
+  // The Customer is not one of the staff.
+  await owner.goto("/users");
+  await expect(owner.getByText("0812345678")).toHaveCount(0);
 });
 
 test("a lost access token is renewed without logging in again", async ({

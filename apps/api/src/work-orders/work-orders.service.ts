@@ -28,6 +28,7 @@ import { DatabaseService } from '../database/database.service.js';
 import { apiError } from '../errors.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { containing } from '../like.js';
+import { canInviteCustomers } from '../users/users.policy.js';
 import { UsersService } from '../users/users.service.js';
 import { OutstandingBalance } from './outstanding-balance.js';
 import { TRANSITIONS } from './transitions.js';
@@ -252,6 +253,9 @@ export class WorkOrdersService {
     const [summary] = await this.summaries([row]);
     const waitingForParts = await this.waitingForParts(row);
     const owing = await this.owing(row);
+    const customerStatus = (
+      await this.users.customerStatuses([summary.customer.id])
+    ).get(summary.customer.id);
 
     return {
       ...summary,
@@ -266,12 +270,16 @@ export class WorkOrdersService {
         changedAt: entry.changedAt!.toISOString(),
       })),
       images,
+      customerUser: customerStatus ? { status: customerStatus } : null,
       waitingForParts,
       allowed: {
         statuses: allowedStatuses(actor, row, { waitingForParts, owing }),
         assignTechnician: canAssignTechnician(actor, row),
         editRepairNotes: canEditRepairNotes(actor, row),
         addImage: canAddImage(actor, row),
+        // A disabled User has to be enabled before it can have a link.
+        inviteCustomer:
+          canInviteCustomers(actor.role) && customerStatus !== 'DISABLED',
       },
     };
   }

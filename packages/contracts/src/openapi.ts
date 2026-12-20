@@ -111,6 +111,7 @@ const ROUTES: [Method, string, Operation][] = [
   ['post', '/api/users/{id}/access-link', { summary: 'Issue a new invite or reset link', status: 201, response: accessLinkSchema }],
   ['get', '/api/users/technicians', { summary: 'Technicians who can be assigned', response: z.array(technicianSchema) }],
   ['get', '/api/customers', { summary: 'Search Customers by name or phone', query: z.object({ q: z.string().optional() }), response: z.array(customerWithDevicesSchema) }],
+  ['post', '/api/customers/{id}/access-link', { summary: "Invite a Customer to the Portal, or issue a new invite or reset link for the Customer's User", status: 201, response: invitedUserSchema }],
   ['get', '/api/parts', { summary: 'Parts with their stock levels', query: partListQuerySchema, response: z.array(partSchema) }],
   ['post', '/api/parts', { summary: 'Add a Part', status: 201, body: createPartRequestSchema, response: partSchema }],
   ['patch', '/api/parts/{id}', { summary: 'Change a Part', body: updatePartRequestSchema, response: partSchema }],

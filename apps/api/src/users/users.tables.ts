@@ -16,6 +16,8 @@ export const users = pgTable('users', {
   loginId: text('login_id').notNull(),
   displayName: text('display_name').notNull(),
   passwordHash: text('password_hash'),
+  // Set for a Customer's User and for no one else (a CHECK in the migration).
+  customerId: uuid('customer_id'),
   status: userStatus('status').notNull(),
   credentialsChangedAt: timestamp('credentials_changed_at', {
     withTimezone: true,
