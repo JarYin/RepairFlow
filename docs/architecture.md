@@ -277,7 +277,7 @@ Serial และ lot, หลายคลัง, RMA เต็มรูปแบ�
 
 ## Notification
 
-เขียนใน transaction เดียวกับเหตุการณ์ และดึงตอนเปิดหน้าหรือกลับมาที่แท็บ ส่วน Customer ที่ไม่มีบัญชีจะเกิด Customer Contact Task ให้พนักงานติดต่อแล้วบันทึกช่องทางกับผู้ติดต่อ ([ADR-0006](adr/0006-in-app-notifications-only.md))
+เขียนใน transaction เดียวกับเหตุการณ์ และดึงตอนเปิดหน้าหรือกลับมาที่แท็บ ส่วน Customer ที่ไม่มี User ที่ `ACTIVE` (ไม่มี User, `INVITED` หรือ `DISABLED`) จะเกิด Customer Contact Task ตอน Work Order เป็น COMPLETED ให้ Owner หรือ Receptionist ติดต่อแล้วบันทึกช่องทางกับผู้ติดต่อ ส่วน Customer ที่มี User ได้ Notification อย่างเดียว ([ADR-0006](adr/0006-in-app-notifications-only.md))
 
 ## รายงาน
 
