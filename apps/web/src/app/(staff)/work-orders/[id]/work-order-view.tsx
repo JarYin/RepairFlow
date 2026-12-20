@@ -22,6 +22,8 @@ import { api, errorMessage } from "@/lib/api";
 import { compressImage } from "@/lib/compress-image";
 import { date, dateTime, STATUS_LABELS } from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
+import { ContactSection } from "./contact-section";
+import { PaymentSection } from "./payment-section";
 import { Photo } from "./photo";
 import { QuotationSection } from "./quotation-section";
 
@@ -75,7 +77,10 @@ export function WorkOrderView({
     void act(() => api("PUT", `${path}/repair-notes`, { repairNotes }));
   }
 
-  const forward = order.allowed.statuses.filter((to) => to !== "CANCELLED");
+  // Cancelling has its own form, and returning the device is in the Payment section.
+  const forward = order.allowed.statuses.filter(
+    (to) => to !== "CANCELLED" && to !== "DELIVERED",
+  );
   const { device, customer, technician } = order;
 
   return (
@@ -158,7 +163,9 @@ export function WorkOrderView({
         </dl>
       </Card>
 
-      {(order.allowed.statuses.length > 0 || order.waitingForParts) && (
+      {(forward.length > 0 ||
+        order.allowed.statuses.includes("CANCELLED") ||
+        order.waitingForParts) && (
         <Card title="เปลี่ยนสถานะ">
           {order.waitingForParts && (
             <p className="text-sm text-neutral-500">
@@ -240,6 +247,9 @@ export function WorkOrderView({
             </Field>
           )}
       </Card>
+
+      <ContactSection order={order} path={path} />
+      <PaymentSection order={order} path={path} onOrderChange={setData} />
 
       <Card title="Status History">
         <ul aria-label="Status History" className="space-y-1 text-sm">

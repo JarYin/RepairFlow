@@ -158,7 +158,9 @@ describe('telling the Customer that the repair is done (AC-27, Q6)', () => {
         WHERE work_order_id = $1 AND event_type = 'work_order.completed'`,
       [id],
     );
-    expect(tasks.body.notificationSentAt).toBe(sent[0].created_at.toISOString());
+    expect(tasks.body.notificationSentAt).toBe(
+      sent[0].created_at.toISOString(),
+    );
     // The Customer reads it as any other User does.
     const customer = new Browser(app);
     await customer.post('/api/auth/login', {
