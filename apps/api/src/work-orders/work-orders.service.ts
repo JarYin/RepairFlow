@@ -26,13 +26,13 @@ import {
 } from 'drizzle-orm';
 import { forbidUnless, type Actor } from '../actor.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
+import { canInviteCustomers } from '../customers/customers.policy.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { DatabaseService } from '../database/database.service.js';
 import { apiError } from '../errors.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { containing } from '../like.js';
 import { ContactTasksService } from '../notifications/contact-tasks.service.js';
-import { canInviteCustomers } from '../users/users.policy.js';
 import { UsersService } from '../users/users.service.js';
 import { CompletionNotice } from './completion-notice.js';
 import { OutstandingBalance } from './outstanding-balance.js';

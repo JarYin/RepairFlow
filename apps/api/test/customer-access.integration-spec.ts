@@ -159,6 +159,34 @@ describe('a Customer who already has a User', () => {
     expect((await first.browser.get('/api/auth/me')).status).toBe(401);
   });
 
+  it('gives every first invite made at once the same User, and only the newest link works', async () => {
+    // The race is a few milliseconds wide, so many Customers, each invited by many.
+    for (let round = 0; round < 5; round += 1) {
+      const customer = await newCustomer();
+
+      const responses = await Promise.all(
+        Array.from({ length: 6 }, (_, index) =>
+          (index % 2 ? browsers.owner : browsers.receptionist).post(
+            linkOf(customer.id),
+          ),
+        ),
+      );
+
+      // Not LOGIN_ID_TAKEN for the late ones: the phone is this Customer's own.
+      expect(responses.map((response) => response.status)).toEqual(
+        Array(6).fill(201),
+      );
+      expect(new Set(responses.map((one) => one.body.user.id)).size).toBe(1);
+      expect(await userOf(customer.id)).toHaveLength(1);
+      const accepted = await Promise.all(
+        responses.map((one) => accept(one.body.link.token)),
+      );
+      expect(
+        accepted.map((one) => one.status).sort((a, b) => a - b),
+      ).toEqual([200, 400, 400, 400, 400, 400]);
+    }
+  });
+
   it('is refused a link while disabled', async () => {
     const customer = await newCustomer();
     await browsers.owner.post(linkOf(customer.id));

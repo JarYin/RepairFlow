@@ -14,7 +14,7 @@ import { DatabaseService } from '../database/database.service.js';
 import { isUniqueViolation } from '../database/errors.js';
 import { apiError } from '../errors.js';
 import { randomToken, sha256 } from './secrets.js';
-import { canInviteCustomers, canManageStaff } from './users.policy.js';
+import { canManageStaff } from './users.policy.js';
 import { accessLinks, recoveryCodes, users } from './users.tables.js';
 
 export type UserRecord = typeof users.$inferSelect;
@@ -124,14 +124,15 @@ export class UsersService {
   /**
    * A link for the Customer's User, which is created, still INVITED, if there is none:
    * an invite until the password is set, a reset after. Only the newest link works.
-   * The caller says what the User signs in with, which is the Customer's phone.
+   * The caller says what the User signs in with, which is the Customer's phone. It has
+   * checked who may invite, and has locked the Customer, so that two first invites
+   * cannot both find no User and both create one.
    */
   async issueCustomerLink(
     actor: Actor,
     customer: { id: string; name: string },
     loginId: string,
   ): Promise<{ user: User; link: AccessLink }> {
-    forbidUnless(canInviteCustomers(actor.role));
     const [existing] = await this.database.tx
       .select()
       .from(users)
