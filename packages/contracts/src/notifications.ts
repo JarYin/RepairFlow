@@ -53,6 +53,8 @@ export type ContactTask = z.infer<typeof contactTaskSchema>;
 export const workOrderContactTasksSchema = z.object({
   /** Oldest first. */
   tasks: z.array(contactTaskSchema),
+  /** When the Customer was sent the Notification that the repair is done, if they were. */
+  notificationSentAt: z.iso.datetime().nullable(),
   // Whether this caller may close one now. The API still checks every request.
   canClose: z.boolean(),
 });
