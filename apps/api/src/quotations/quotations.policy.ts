@@ -9,3 +9,10 @@ export const canSendQuotation = ({ role }: Actor) =>
 
 // Staff-recorded. A Customer's own answer arrives with the Portal.
 export const canRecordAnswer = canSendQuotation;
+
+// The Portal. Whose Quotation it is follows from whose Work Order it is, which
+// `WorkOrdersService.findOwn` checks, so a Customer can reach none but their own.
+export const canViewOwnQuotations = ({ role, customerId }: Actor) =>
+  role === 'CUSTOMER' && customerId !== null;
+
+export const canAnswerOwn = canViewOwnQuotations;

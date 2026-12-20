@@ -14,6 +14,9 @@ const SIGNED_IN_ONLY = [
   "/api/work-orders/00000000-0000-4000-8000-000000000000/quotations",
   "/api/work-orders/00000000-0000-4000-8000-000000000000/payments",
   "/api/work-orders/00000000-0000-4000-8000-000000000000/contact-tasks",
+  "/api/portal/work-orders",
+  "/api/portal/work-orders/00000000-0000-4000-8000-000000000000",
+  "/api/portal/work-orders/00000000-0000-4000-8000-000000000000/quotations",
 ];
 
 for (const path of SIGNED_IN_ONLY) {
@@ -35,6 +38,11 @@ const CHANGES = [
   (path) => `/api/work-orders/00000000-0000-4000-8000-000000000000/${path}`,
 );
 CHANGES.push("/api/customers/00000000-0000-4000-8000-000000000000/access-link");
+for (const answer of ["approval", "rejection"]) {
+  CHANGES.push(
+    `/api/portal/work-orders/00000000-0000-4000-8000-000000000000/quotations/00000000-0000-4000-8000-000000000000/${answer}`,
+  );
+}
 
 for (const path of CHANGES) {
   test(`POST ${path} is there`, async ({ request }) => {

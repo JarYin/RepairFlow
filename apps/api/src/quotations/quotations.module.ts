@@ -6,6 +6,7 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { WorkOrdersModule } from '../work-orders/work-orders.module.js';
+import { PortalQuotationsController } from './portal-quotations.controller.js';
 import { QuotationsController } from './quotations.controller.js';
 import { QuotationsService } from './quotations.service.js';
 
@@ -20,7 +21,7 @@ import { QuotationsService } from './quotations.service.js';
     InventoryModule,
     WorkOrdersModule,
   ],
-  controllers: [QuotationsController],
+  controllers: [QuotationsController, PortalQuotationsController],
   providers: [QuotationsService],
 })
 export class QuotationsModule {}

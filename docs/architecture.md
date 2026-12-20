@@ -141,6 +141,7 @@ Authorization อยู่ใน backend เป็น policy function ของ�
 
 - **จัดการ User ของพนักงาน:** ไม่รวมลิงก์เชิญและ reset ของ Customer ซึ่ง Owner และ Receptionist ออกให้ได้ตามหัวข้อลิงก์เชิญและ reset ด้านบน
 - **Technician:** เห็น Work Order ทั้งร้าน แต่เขียนได้เฉพาะงานที่รับมอบหมาย
+- **Customer:** ใช้เฉพาะ route ใต้ `/api/portal` ซึ่งตอบเฉพาะบทบาท `CUSTOMER` และพนักงานเรียกไม่ได้ (403) ส่วน route ของพนักงานปฏิเสธ Customer ทั้งหมด งานเป็นของ Customer เมื่อ `devices.customer_id` ของ Device ในงานตรงกับ `users.customer_id` ของผู้เรียก งานของคนอื่นตอบ 404 แบบเดียวกับงานที่ไม่มี ข้อมูลที่ตอบสร้างทีละฟิลด์ (Device, สถานะ, Promised Date, ชื่อ Technician, Status History, Quotation) ไม่มีรูป Payment Outstanding Balance ต้นทุน Audit Log และชื่อพนักงานที่บันทึกคำตอบ policy ของ Customer อยู่ใน `work-orders.policy` และ `quotations.policy`
 - **ผลของการตอบ Quotation:** การเปลี่ยนจาก WAITING_FOR_APPROVAL เป็น IN_PROGRESS, WAITING_FOR_PARTS หรือ DIAGNOSING เกิดใน [transaction ที่บันทึกคำตอบ](#quotation-และ-approval) ตามแถวตอบ Quotation จึงไม่ใช่สิทธิ์เปลี่ยนสถานะโดยตรง
 
 ## Workflow ของ Work Order
