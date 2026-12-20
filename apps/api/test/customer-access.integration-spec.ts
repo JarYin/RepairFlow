@@ -181,9 +181,9 @@ describe('a Customer who already has a User', () => {
       const accepted = await Promise.all(
         responses.map((one) => accept(one.body.link.token)),
       );
-      expect(
-        accepted.map((one) => one.status).sort((a, b) => a - b),
-      ).toEqual([200, 400, 400, 400, 400, 400]);
+      expect(accepted.map((one) => one.status).sort((a, b) => a - b)).toEqual([
+        200, 400, 400, 400, 400, 400,
+      ]);
     }
   });
 
