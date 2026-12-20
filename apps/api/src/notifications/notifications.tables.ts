@@ -1,4 +1,7 @@
-import { decisionChannelSchema } from '@repairflow/contracts';
+import {
+  contactTaskEventSchema,
+  decisionChannelSchema,
+} from '@repairflow/contracts';
 import { pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Zod types `options` as an array, and Drizzle asks for one that is never empty.
@@ -29,7 +32,9 @@ export const customerContactTasks = pgTable('customer_contact_tasks', {
   id: uuid('id').defaultRandom().notNull(),
   customerId: uuid('customer_id').notNull(),
   workOrderId: uuid('work_order_id'),
-  eventType: text('event_type').notNull(),
+  eventType: text('event_type', {
+    enum: values(contactTaskEventSchema),
+  }).notNull(),
   status: contactTaskStatus('status').default('OPEN').notNull(),
   contactChannel: decisionChannel('contact_channel'),
   contactedByUserId: uuid('contacted_by_user_id'),

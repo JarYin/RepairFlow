@@ -14,6 +14,7 @@ import {
   date,
   dateTime,
   QUOTATION_STATUS_TEXT as STATUS_TEXT,
+  SHOP_CHANNELS,
   toBaht,
 } from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
@@ -211,9 +212,11 @@ function AnswerForm({
           <option value="" disabled>
             เลือกช่องทาง
           </option>
-          <option value="PHONE">{CHANNEL_TEXT.PHONE}</option>
-          <option value="WALK_IN">{CHANNEL_TEXT.WALK_IN}</option>
-          <option value="OTHER">{CHANNEL_TEXT.OTHER}</option>
+          {SHOP_CHANNELS.map((channel) => (
+            <option key={channel} value={channel}>
+              {CHANNEL_TEXT[channel]}
+            </option>
+          ))}
         </Select>
       </Field>
       <span className="pb-2 text-neutral-500">บันทึกโดย {recordedBy}</span>

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { DecisionChannel } from '@repairflow/contracts';
+import type { ContactTaskEvent, DecisionChannel } from '@repairflow/contracts';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { DatabaseService } from '../database/database.service.js';
 import { customerContactTasks } from './notifications.tables.js';
@@ -9,7 +9,7 @@ export type ContactTaskRecord = typeof customerContactTasks.$inferSelect;
 export interface NewContactTask {
   customerId: string;
   workOrderId: string;
-  eventType: string;
+  eventType: ContactTaskEvent;
 }
 
 /**

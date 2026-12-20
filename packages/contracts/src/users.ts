@@ -39,6 +39,7 @@ export const accessLinkSchema = z.object({
 export type AccessLink = z.infer<typeof accessLinkSchema>;
 
 export const invitedUserSchema = z.object({ user: userSchema, link: accessLinkSchema });
+export type InvitedUser = z.infer<typeof invitedUserSchema>;
 
 export const technicianSchema = z.object({ id: z.uuid(), displayName: z.string() });
 export type Technician = z.infer<typeof technicianSchema>;

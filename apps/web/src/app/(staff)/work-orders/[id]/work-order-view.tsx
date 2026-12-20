@@ -2,9 +2,8 @@
 
 import {
   MAX_IMAGES_PER_WORK_ORDER,
-  type AccessLink,
+  type InvitedUser,
   type Technician,
-  type User,
   type WorkOrderDetail,
   type WorkOrderStatus,
 } from "@repairflow/contracts";
@@ -84,7 +83,7 @@ export function WorkOrderView({
     setBusy(true);
     setProblem(undefined);
     try {
-      const issued = await api<{ user: User; link: AccessLink }>(
+      const issued = await api<InvitedUser>(
         "POST",
         `/api/customers/${order!.customer.id}/access-link`,
       );
