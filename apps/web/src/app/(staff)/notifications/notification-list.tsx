@@ -8,13 +8,15 @@ import { Button, ErrorNote } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { dateTime } from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
-import { useMe } from "../staff-shell";
 import { useOnReturnToTab, useUnread } from "./unread";
 
-export function NotificationList() {
+/**
+ * A Customer reads their Notifications in the Portal, and their links go to their own
+ * pages instead of the staff ones.
+ */
+export function NotificationList({ portal = false }: { portal?: boolean }) {
   const router = useRouter();
-  // A Customer has no Work Order page here. Their portal arrives in Sprint 4.
-  const isStaff = useMe().user.role !== "CUSTOMER";
+  const base = portal ? "/portal/notifications" : "/notifications";
   const page = Number(useSearchParams().get("page") ?? 1);
   const { data, error, reload } = useLoad<NotificationPage>(
     `/api/notifications?page=${page}`,
@@ -34,7 +36,7 @@ export function NotificationList() {
     }
   }
 
-  const goTo = (target: number) => router.push(`/notifications?page=${target}`);
+  const goTo = (target: number) => router.push(`${base}?page=${target}`);
   const problem = failure ?? error;
 
   return (
@@ -52,14 +54,18 @@ export function NotificationList() {
                 </p>
                 <p className="text-xs text-neutral-500">
                   {dateTime(item.createdAt)}
-                  {isStaff && item.workOrderId && (
+                  {item.workOrderId && (
                     <>
                       {" · "}
                       <Link
                         className="text-blue-600 underline"
-                        href={`/work-orders/${item.workOrderId}`}
+                        href={
+                          portal
+                            ? `/portal/work-orders/${item.workOrderId}`
+                            : `/work-orders/${item.workOrderId}`
+                        }
                       >
-                        ดู Work Order
+                        {portal ? "ดูงานซ่อม" : "ดู Work Order"}
                       </Link>
                     </>
                   )}
