@@ -3,32 +3,22 @@
 import type {
   DecisionChannel,
   Quotation,
-  QuotationStatus,
   WorkOrderDetail,
   WorkOrderParts,
 } from "@repairflow/contracts";
 import { useRef, useState, type FormEvent } from "react";
 import { Button, Card, ErrorNote, Field, Select } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { date, dateTime, toBaht } from "@/lib/labels";
+import {
+  CHANNEL_TEXT,
+  date,
+  dateTime,
+  QUOTATION_STATUS_TEXT as STATUS_TEXT,
+  toBaht,
+} from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
 import { useMe } from "../../staff-shell";
 import { QuotationForm } from "./quotation-form";
-
-const STATUS_TEXT: Record<QuotationStatus, string> = {
-  DRAFT: "ร่าง",
-  SENT: "รอคำตอบ",
-  APPROVED: "อนุมัติแล้ว",
-  REJECTED: "ปฏิเสธแล้ว",
-  SUPERSEDED: "ถูกแทนแล้ว",
-};
-
-const CHANNEL_TEXT: Record<DecisionChannel, string> = {
-  PORTAL: "Portal",
-  PHONE: "โทรศัพท์",
-  WALK_IN: "มาที่ร้าน",
-  OTHER: "อื่น ๆ",
-};
 
 // Where a Quotation can be sent from: the first, an extra one, or one that replaces
 // the one still waiting.
