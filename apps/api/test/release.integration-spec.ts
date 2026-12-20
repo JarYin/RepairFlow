@@ -54,6 +54,7 @@ const owner = (): Actor => ({
   userId: shop.ownerId,
   sessionId: randomUUID(),
   role: 'OWNER',
+  customerId: null,
   shopTimezone: 'Asia/Bangkok',
 });
 

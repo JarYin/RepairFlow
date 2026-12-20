@@ -325,3 +325,26 @@ export const untilStockIsAwaited = (admin: Client) =>
 /** Until some other transaction is waiting to lock a Work Order. */
 export const untilWorkOrderIsAwaited = (admin: Client) =>
   untilAwaited(admin, '%from "work_orders"%for no key update');
+
+/**
+ * A Customer's own Portal session, made the way a shop does it: the Owner issues the
+ * invite link, and the Customer sets a password with it. Needs a phone on the Customer.
+ */
+export async function inviteCustomer(
+  app: INestApplication<App>,
+  shop: TestShop,
+  customerId: string,
+): Promise<Browser> {
+  const invited = await shop.owner.post(
+    `/api/customers/${customerId}/access-link`,
+  );
+  expect(invited.status).toBe(201);
+  const browser = new Browser(app);
+  const accepted = await browser.post('/api/auth/access-link', {
+    shopSlug: shop.slug,
+    token: invited.body.link.token,
+    password: PASSWORD,
+  });
+  expect(accepted.status).toBe(200);
+  return browser;
+}

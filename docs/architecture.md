@@ -51,7 +51,7 @@ Backend เป็น Modular Monolith โมดูลเรียกกันแ
 | `shops` | ข้อมูลร้าน, การสมัคร, สถานะการระงับ | `audit-logs` |
 | `users` | User, บทบาท, ลิงก์เชิญ, recovery codes | `shops`, `audit-logs` |
 | `auth` | ล็อกอิน, token, การตรวจ request | `users`, `shops`, `audit-logs` |
-| `customers` | Customer และ Device | `audit-logs` |
+| `customers` | Customer, Device และการออกลิงก์เชิญของ Customer | `users`, `audit-logs` |
 | `inventory` | Part, ยอดตามสถานะ, Reservation, Issue, Part Request, Stock Movement | `users`, `notifications`, `audit-logs` |
 | `work-orders` | Work Order, การเปลี่ยนสถานะ, Status History, รูปภาพ | `customers`, `users`, `inventory`, `notifications`, `audit-logs` |
 | `quotations` | Quotation และ Approval | `work-orders`, `inventory`, `customers`, `users`, `notifications`, `audit-logs` |
@@ -110,7 +110,7 @@ flowchart TD
 - **Cookie:** httpOnly, Secure, `SameSite=Strict` โดย refresh token จำกัด path ที่ endpoint สำหรับ refresh
 - **การป้องกันอื่น:** ตรวจ `Origin`, CSRF token, CSP แบบเข้มงวดด้วย nonce (จึงปิด `cacheComponents` ของ Next.js เพราะใช้ร่วมกันไม่ได้), `scrypt` สำหรับรหัสผ่าน และจำกัดการล็อกอินผิดด้วยข้อมูลใน Postgres
 - **การเพิกถอน:** การตรวจกับ DB ทุก request ทำให้การระงับร้านและการเปลี่ยนบทบาทมีผลทันที
-- **ลิงก์เชิญและ reset:** ใช้ครั้งเดียว มีวันหมดอายุ และเก็บเฉพาะ hash Receptionist ออกให้ Customer ได้ และ Owner ออกให้พนักงานได้
+- **ลิงก์เชิญและ reset:** ใช้ครั้งเดียว มีวันหมดอายุ และเก็บเฉพาะ hash Owner และ Receptionist ออกให้ Customer ได้ (ชื่อผู้ใช้คือเบอร์โทรของ Customer ตัดช่องว่าง ขีด และวงเล็บ ถ้าเบอร์ซ้ำกับ `login_id` ในร้านจะเชิญไม่ได้) และ Owner ออกให้พนักงานได้ ออกลิงก์ใหม่แล้วลิงก์เดิมใช้ไม่ได้ ลิงก์เชิญอายุ 72 ชั่วโมงและ reset อายุ 24 ชั่วโมง
 - **การกู้บัญชี Owner:** ใช้ recovery codes ถ้าหายให้กู้ผ่าน CLI พร้อมบันทึก Audit Log
 
 Authorization อยู่ใน backend เป็น policy function ของแต่ละโมดูล และเทสต์แบบ matrix ทั้งบทบาทและเจ้าของข้อมูล
@@ -125,6 +125,7 @@ Authorization อยู่ใน backend เป็น policy function ของ�
 | ออก Quotation: การส่งเปลี่ยน DIAGNOSING หรือ IN_PROGRESS → WAITING_FOR_APPROVAL | ได้ | ได้ | ไม่ได้ | ไม่ได้ |
 | ตอบ Quotation | บันทึกแทน | บันทึกแทน | ไม่ได้ | ของตนเท่านั้น |
 | มอบหมาย Technician, ยกเลิก Work Order | ได้ | ได้ | ไม่ได้ | ไม่ได้ |
+| ออกลิงก์เชิญและ reset ให้ Customer | ได้ | ได้ | ไม่ได้ | ไม่ได้ |
 | เปลี่ยนเป็น DELIVERED: จาก COMPLETED หรือ CANCELLED | ได้ | ได้ | ไม่ได้ | ไม่ได้ |
 | บันทึก Payment | ได้ | ได้ | ไม่ได้ | ไม่ได้ |
 | ดูยอด Part | ได้ | ได้ | ได้ | ไม่ได้ |
@@ -138,8 +139,9 @@ Authorization อยู่ใน backend เป็น policy function ของ�
 
 - **การตีความที่เจ้าของโปรเจกต์ยังไม่ได้ทบทวนแยก:** สองข้อนี้ตีความจากการตัดสินใจเรื่องงานหน้าร้าน คือ "การรับเครื่อง" ของ Receptionist หมายถึงการเริ่ม Work Order ที่ RECEIVED เท่านั้น ไม่รวม RECEIVED → DIAGNOSING และ Quotation เพิ่มเติมที่เปลี่ยน IN_PROGRESS → WAITING_FOR_APPROVAL นับเป็นการส่ง Quotation
 
-- **จัดการ User ของพนักงาน:** ไม่รวมลิงก์เชิญและ reset ของ Customer ซึ่ง Receptionist ออกให้ได้ตามหัวข้อลิงก์เชิญและ reset ด้านบน
+- **จัดการ User ของพนักงาน:** ไม่รวมลิงก์เชิญและ reset ของ Customer ซึ่ง Owner และ Receptionist ออกให้ได้ตามหัวข้อลิงก์เชิญและ reset ด้านบน
 - **Technician:** เห็น Work Order ทั้งร้าน แต่เขียนได้เฉพาะงานที่รับมอบหมาย
+- **Customer:** ใช้เฉพาะ route ใต้ `/api/portal` ซึ่งตอบเฉพาะบทบาท `CUSTOMER` และพนักงานเรียกไม่ได้ (403) ส่วน route ของพนักงานปฏิเสธ Customer ทั้งหมด งานเป็นของ Customer เมื่อ `devices.customer_id` ของ Device ในงานตรงกับ `users.customer_id` ของผู้เรียก งานของคนอื่นตอบ 404 แบบเดียวกับงานที่ไม่มี ข้อมูลที่ตอบสร้างทีละฟิลด์ (Device, สถานะ, Promised Date, ชื่อ Technician, Status History, Quotation) ไม่มีรูป Payment Outstanding Balance ต้นทุน Audit Log และชื่อพนักงานที่บันทึกคำตอบ policy ของ Customer อยู่ใน `work-orders.policy` และ `quotations.policy`
 - **ผลของการตอบ Quotation:** การเปลี่ยนจาก WAITING_FOR_APPROVAL เป็น IN_PROGRESS, WAITING_FOR_PARTS หรือ DIAGNOSING เกิดใน [transaction ที่บันทึกคำตอบ](#quotation-และ-approval) ตามแถวตอบ Quotation จึงไม่ใช่สิทธิ์เปลี่ยนสถานะโดยตรง
 
 ## Workflow ของ Work Order
@@ -277,7 +279,7 @@ Serial และ lot, หลายคลัง, RMA เต็มรูปแบ�
 
 ## Notification
 
-เขียนใน transaction เดียวกับเหตุการณ์ และดึงตอนเปิดหน้าหรือกลับมาที่แท็บ ส่วน Customer ที่ไม่มีบัญชีจะเกิด Customer Contact Task ให้พนักงานติดต่อแล้วบันทึกช่องทางกับผู้ติดต่อ ([ADR-0006](adr/0006-in-app-notifications-only.md))
+เขียนใน transaction เดียวกับเหตุการณ์ และดึงตอนเปิดหน้าหรือกลับมาที่แท็บ ส่วน Customer ที่ไม่มี User ที่ `ACTIVE` (ไม่มี User, `INVITED` หรือ `DISABLED`) จะเกิด Customer Contact Task ตอน Work Order เป็น COMPLETED ให้ Owner หรือ Receptionist ติดต่อแล้วบันทึกช่องทางกับผู้ติดต่อ ส่วน Customer ที่มี User ได้ Notification อย่างเดียว ([ADR-0006](adr/0006-in-app-notifications-only.md))
 
 ## รายงาน
 
@@ -365,7 +367,7 @@ flowchart LR
 
 ## ข้อจำกัดที่ต้องระบุใน Portfolio
 
-- ไม่มี MFA และไม่มี OTP เบอร์โทรจึงไม่ได้ยืนยันตัวตนจริง
+- ไม่มี MFA และไม่มี OTP เบอร์โทรจึงไม่ได้ยืนยันตัวตนจริง ใครได้ลิงก์เชิญก่อนเป็นคนตั้งรหัสผ่าน และ Customer ที่ไม่มีเบอร์โทรเชิญไม่ได้เพราะยังไม่มีหน้าแก้ข้อมูล Customer
 - ระบบไม่แจ้งเตือนออกนอกแอป และถ้า Customer ไม่ล็อกอิน พนักงานต้องติดต่อเอง
 - การชำระ Subscription เป็นการจำลอง และ Payment เป็นการบันทึกอย่างเดียว
 - ไม่มีการบันทึกการคืนเงิน งานที่ยกเลิกซึ่งรับเงินไว้เกินยอดที่คิดจริงจะแสดง Outstanding Balance ติดลบเป็นยอดที่ร้านต้องคืน คืนเครื่องได้ แต่ระบบไม่เก็บว่าคืนเงินแล้วหรือยัง

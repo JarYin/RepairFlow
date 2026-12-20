@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import type {
   ChangeStatusRequest,
   CreateWorkOrderRequest,
+  PortalWorkOrderDetail,
+  PortalWorkOrderListQuery,
+  PortalWorkOrderPage,
   WorkOrderDetail,
   WorkOrderListQuery,
   WorkOrderPage,
@@ -28,7 +31,10 @@ import { DatabaseService } from '../database/database.service.js';
 import { apiError } from '../errors.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { containing } from '../like.js';
+import { ContactTasksService } from '../notifications/contact-tasks.service.js';
+import { canInviteCustomers } from '../users/users.policy.js';
 import { UsersService } from '../users/users.service.js';
+import { CompletionNotice } from './completion-notice.js';
 import { OutstandingBalance } from './outstanding-balance.js';
 import { TRANSITIONS } from './transitions.js';
 import {
@@ -37,8 +43,10 @@ import {
   canAssignTechnician,
   canEditRepairNotes,
   canOpenWorkOrder,
+  canUsePortal,
   canViewWorkOrders,
   mayMake,
+  ownsWorkOrder,
 } from './work-orders.policy.js';
 import {
   statusHistory,
@@ -77,6 +85,8 @@ export class WorkOrdersService {
     private readonly auditLogs: AuditLogsService,
     private readonly inventory: InventoryService,
     private readonly balance: OutstandingBalance,
+    private readonly contactTasks: ContactTasksService,
+    private readonly completionNotice: CompletionNotice,
   ) {}
 
   async open(
@@ -133,6 +143,12 @@ export class WorkOrdersService {
       );
     }
     if (query.overdue === 'true') where.push(isOverdue(timezone));
+    // Tasks belong to another module, so ask it which Work Orders have one open.
+    if (query.openContactTask === 'true') {
+      where.push(
+        inArray(workOrders.id, await this.contactTasks.allWithOpenTask()),
+      );
+    }
     // Customers and Devices belong to another module, so ask it which Devices match.
     if (query.customer) {
       const ids = await this.customers.deviceIdsByCustomer(query.customer);
@@ -181,6 +197,9 @@ export class WorkOrdersService {
     const names = await this.users.displayNames(
       rows.flatMap((row) => row.technicianUserId ?? []),
     );
+    const withTask = await this.contactTasks.withOpenTask(
+      rows.map((row) => row.id),
+    );
     return rows.map((row) => ({
       id: row.id,
       number: row.number,
@@ -194,6 +213,7 @@ export class WorkOrdersService {
       ...owned.get(row.deviceId)!,
       promisedDate: row.promisedDate,
       overdue: row.overdue,
+      openContactTask: withTask.has(row.id),
       createdAt: row.createdAt.toISOString(),
     }));
   }
@@ -213,6 +233,98 @@ export class WorkOrdersService {
     const [order] = await (lock ? query.for('no key update') : query);
     if (!order) throw apiError(404, 'NOT_FOUND', 'ไม่พบ Work Order');
     return order;
+  }
+
+  /**
+   * For the Portal: the Customer's own Work Order. Another Customer's is 404 too, with
+   * the same answer as for one that does not exist, so that a Customer cannot tell the
+   * two apart (AC-04). The lock is taken only once it is known to be theirs.
+   */
+  async findOwn(
+    actor: Actor,
+    id: string,
+    { lock = false } = {},
+  ): Promise<WorkOrderRecord> {
+    forbidUnless(canUsePortal(actor));
+    const order = await this.find(id);
+    const { customer } = (
+      await this.customers.describeDevices([order.deviceId])
+    ).get(order.deviceId)!;
+    if (!ownsWorkOrder(actor, customer.id)) {
+      throw apiError(404, 'NOT_FOUND', 'ไม่พบ Work Order');
+    }
+    return lock ? this.find(id, { lock }) : order;
+  }
+
+  /** The Customer's own Work Orders, newest first (AC-09). */
+  async listOwn(
+    actor: Actor,
+    query: PortalWorkOrderListQuery,
+  ): Promise<PortalWorkOrderPage> {
+    forbidUnless(canUsePortal(actor));
+    const where = inArray(
+      workOrders.deviceId,
+      await this.customers.deviceIdsOfCustomer(actor.customerId!),
+    );
+    const [{ total }] = await this.database.tx
+      .select({ total: count() })
+      .from(workOrders)
+      .where(where);
+    const rows = await this.database.tx
+      .select()
+      .from(workOrders)
+      .where(where)
+      .orderBy(desc(workOrders.number))
+      .limit(PAGE_SIZE)
+      .offset((query.page - 1) * PAGE_SIZE);
+    return {
+      items: await this.portalSummaries(rows),
+      total,
+      page: query.page,
+      pageSize: PAGE_SIZE,
+    };
+  }
+
+  /** One of the Customer's own Work Orders, with its whole Status History (AC-32). */
+  async detailOwn(actor: Actor, id: string): Promise<PortalWorkOrderDetail> {
+    const order = await this.findOwn(actor, id);
+    const history = await this.database.tx
+      .select()
+      .from(statusHistory)
+      .where(eq(statusHistory.workOrderId, id))
+      .orderBy(desc(statusHistory.changedAt));
+    const [summary] = await this.portalSummaries([order]);
+    return {
+      ...summary,
+      problemDescription: order.problemDescription,
+      history: history.map((entry) => ({
+        from: entry.fromStatus,
+        to: entry.toStatus,
+        changedAt: entry.changedAt!.toISOString(),
+      })),
+    };
+  }
+
+  // Only what the Portal shows. Built field by field, so one added to a Work Order
+  // does not reach a Customer unless it is added here.
+  private async portalSummaries(rows: WorkOrderRecord[]) {
+    const owned = await this.customers.describeDevices(
+      rows.map((row) => row.deviceId),
+    );
+    const names = await this.users.displayNames(
+      rows.flatMap((row) => row.technicianUserId ?? []),
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      number: row.number,
+      status: row.status,
+      technician: row.technicianUserId
+        ? { displayName: names.get(row.technicianUserId)! }
+        : null,
+      device: owned.get(row.deviceId)!.device,
+      promisedDate: row.promisedDate,
+      createdAt: row.createdAt.toISOString(),
+    }));
   }
 
   /** The number of each of these Work Orders, by id. */
@@ -252,6 +364,9 @@ export class WorkOrdersService {
     const [summary] = await this.summaries([row]);
     const waitingForParts = await this.waitingForParts(row);
     const owing = await this.owing(row);
+    const customerStatus = (
+      await this.users.customerStatuses([summary.customer.id])
+    ).get(summary.customer.id);
 
     return {
       ...summary,
@@ -266,12 +381,16 @@ export class WorkOrdersService {
         changedAt: entry.changedAt!.toISOString(),
       })),
       images,
+      customerUser: customerStatus ? { status: customerStatus } : null,
       waitingForParts,
       allowed: {
         statuses: allowedStatuses(actor, row, { waitingForParts, owing }),
         assignTechnician: canAssignTechnician(actor, row),
         editRepairNotes: canEditRepairNotes(actor, row),
         addImage: canAddImage(actor, row),
+        // A disabled User has to be enabled before it can have a link.
+        inviteCustomer:
+          canInviteCustomers(actor.role) && customerStatus !== 'DISABLED',
       },
     };
   }
@@ -345,6 +464,8 @@ export class WorkOrdersService {
     if (to === 'CANCELLED' || to === 'COMPLETED') {
       await this.inventory.release(actor.userId, id);
     }
+    // AC-27. Before the Audit Log, so a failure anywhere leaves no notice behind.
+    if (to === 'COMPLETED') await this.completionNotice.tell(order);
     await this.record(actor, id, 'work_order.status_changed', { from, to });
   }
 

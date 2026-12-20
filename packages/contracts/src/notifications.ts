@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { decisionChannelSchema } from './quotations.js';
 
 export const notificationSchema = z.object({
   id: z.uuid(),
@@ -28,3 +29,33 @@ export const unreadNotificationsSchema = z.object({
   count: z.number().int(),
 });
 export type UnreadNotifications = z.infer<typeof unreadNotificationsSchema>;
+
+export const contactTaskStatusSchema = z.enum(['OPEN', 'DONE']);
+
+/** The Shop closes it by saying how it reached the Customer. Never the Portal. */
+export const closeContactTaskRequestSchema = z.object({
+  contactChannel: decisionChannelSchema.exclude(['PORTAL']),
+});
+export type CloseContactTaskRequest = z.infer<typeof closeContactTaskRequestSchema>;
+
+export const contactTaskSchema = z.object({
+  id: z.uuid(),
+  eventType: z.string(),
+  status: contactTaskStatusSchema,
+  contactChannel: decisionChannelSchema.nullable(),
+  /** The staff member who contacted the Customer, once it is closed. */
+  contactedBy: z.string().nullable(),
+  contactedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type ContactTask = z.infer<typeof contactTaskSchema>;
+
+export const workOrderContactTasksSchema = z.object({
+  /** Oldest first. */
+  tasks: z.array(contactTaskSchema),
+  /** When the Customer was sent the Notification that the repair is done, if they were. */
+  notificationSentAt: z.iso.datetime().nullable(),
+  // Whether this caller may close one now. The API still checks every request.
+  canClose: z.boolean(),
+});
+export type WorkOrderContactTasks = z.infer<typeof workOrderContactTasksSchema>;

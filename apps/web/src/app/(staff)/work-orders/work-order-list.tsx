@@ -115,6 +115,15 @@ export function WorkOrderList() {
           />
           เฉพาะงานเกินกำหนด
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="openContactTask"
+            value="true"
+            defaultChecked={params.get("openContactTask") === "true"}
+          />
+          เฉพาะงานที่ยังไม่ได้ติดต่อ Customer
+        </label>
         <Button type="submit" variant="secondary">
           กรอง
         </Button>
@@ -162,7 +171,14 @@ export function WorkOrderList() {
                     <td className="p-2">
                       {item.technician?.displayName ?? "-"}
                     </td>
-                    <td className="p-2">{item.customer.name}</td>
+                    <td className="p-2">
+                      {item.customer.name}
+                      {item.openContactTask && (
+                        <span className="ml-1 font-medium text-amber-700 dark:text-amber-400">
+                          รอติดต่อ
+                        </span>
+                      )}
+                    </td>
                     <td className="p-2">{item.device.model}</td>
                     <td className="p-2 whitespace-nowrap">
                       {item.promisedDate ? date(item.promisedDate) : "-"}

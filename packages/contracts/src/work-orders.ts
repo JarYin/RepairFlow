@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { requiredText } from './common.js';
 import { customerSchema, deviceSchema } from './customers.js';
-import { technicianSchema } from './users.js';
+import { technicianSchema, userStatusSchema } from './users.js';
 
 export const workOrderStatusSchema = z.enum([
   'RECEIVED',
@@ -59,6 +59,8 @@ export const workOrderListQuerySchema = z.object({
   customer: optionalText(100),
   q: optionalText(100),
   overdue: z.enum(['true', 'false']).optional(),
+  // Only 'true' filters: the Work Orders with a Customer Contact Task not yet closed.
+  openContactTask: z.enum(['true', 'false']).optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),
 });
 export type WorkOrderListQuery = z.infer<typeof workOrderListQuerySchema>;
@@ -72,6 +74,8 @@ export const workOrderSummarySchema = z.object({
   device: deviceSchema,
   promisedDate: z.iso.date().nullable(),
   overdue: z.boolean(),
+  // A Customer Contact Task of this Work Order is still to be done.
+  openContactTask: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type WorkOrderSummary = z.infer<typeof workOrderSummarySchema>;
@@ -98,6 +102,8 @@ export const workOrderDetailSchema = workOrderSummarySchema.extend({
     }),
   ),
   images: z.array(z.object({ id: z.uuid() })),
+  // The Customer's User for the Portal, or null while there is none.
+  customerUser: z.object({ status: userStatusSchema }).nullable(),
   // WAITING_FOR_PARTS with a Part Request still queued, so the repair cannot carry on.
   waitingForParts: z.boolean(),
   // What this caller may do now, so the Web shows buttons without repeating the rules.
@@ -107,6 +113,8 @@ export const workOrderDetailSchema = workOrderSummarySchema.extend({
     assignTechnician: z.boolean(),
     editRepairNotes: z.boolean(),
     addImage: z.boolean(),
+    // Issue an invite or reset link for the Customer's User.
+    inviteCustomer: z.boolean(),
   }),
 });
 export type WorkOrderDetail = z.infer<typeof workOrderDetailSchema>;

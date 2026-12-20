@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AccessLink,
   Customer,
   CustomerWithDevices,
   Device,
+  User,
 } from '@repairflow/contracts';
 import { asc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { forbidUnless, type Actor } from '../actor.js';
@@ -10,6 +12,8 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { DatabaseService } from '../database/database.service.js';
 import { apiError } from '../errors.js';
 import { containing } from '../like.js';
+import { canInviteCustomers } from '../users/users.policy.js';
+import { UsersService } from '../users/users.service.js';
 import { canCreateCustomers, canViewCustomers } from './customers.policy.js';
 import { customers, devices } from './customers.tables.js';
 
@@ -36,6 +40,7 @@ export class CustomersService {
   constructor(
     private readonly database: DatabaseService,
     private readonly auditLogs: AuditLogsService,
+    private readonly users: UsersService,
   ) {}
 
   private matching(term: string) {
@@ -68,6 +73,32 @@ export class CustomersService {
         .filter((device) => device.customerId === customer.id)
         .map(toDevice),
     }));
+  }
+
+  /**
+   * An invite link for a Customer with no User, or a new link for one who has: an
+   * invite while the User is INVITED, a reset once the password is set. The User signs
+   * in with the Customer's phone, which is why a Customer without one cannot be invited.
+   */
+  async issueAccessLink(
+    actor: Actor,
+    id: string,
+  ): Promise<{ user: User; link: AccessLink }> {
+    forbidUnless(canInviteCustomers(actor.role));
+    const [customer] = await this.database.tx
+      .select()
+      .from(customers)
+      .where(eq(customers.id, id));
+    if (!customer) throw apiError(404, 'NOT_FOUND', 'ไม่พบ Customer');
+    const loginId = customer.phone?.replace(/[\s().-]/g, '') ?? '';
+    if (!/^\+?\d{6,20}$/.test(loginId)) {
+      throw apiError(
+        409,
+        'CUSTOMER_PHONE_INVALID',
+        'Customer ไม่มีเบอร์โทรที่ใช้เป็นชื่อผู้ใช้ได้ เชิญไม่ได้',
+      );
+    }
+    return this.users.issueCustomerLink(actor, customer, loginId);
   }
 
   /**
@@ -150,6 +181,15 @@ export class CustomersService {
       .from(devices)
       .innerJoin(customers, eq(customers.id, devices.customerId))
       .where(this.matching(term));
+    return rows.map((row) => row.id);
+  }
+
+  /** Ids of the Devices this Customer owns. */
+  async deviceIdsOfCustomer(customerId: string): Promise<string[]> {
+    const rows = await this.database.tx
+      .select({ id: devices.id })
+      .from(devices)
+      .where(eq(devices.customerId, customerId));
     return rows.map((row) => row.id);
   }
 

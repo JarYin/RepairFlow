@@ -331,6 +331,7 @@ export class AuthService {
       userId,
       sessionId,
       role: live.user.role,
+      customerId: live.user.customerId,
       shopTimezone: live.shop.timezone,
     };
   }
