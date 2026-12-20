@@ -11,7 +11,9 @@ import {
   ContactTasksService,
   type ContactTaskRecord,
 } from '../notifications/contact-tasks.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { UsersService } from '../users/users.service.js';
+import { COMPLETED_EVENT } from './completion-notice.js';
 import {
   canCloseContactTask,
   canViewWorkOrders,
@@ -24,6 +26,7 @@ export class CustomerContactService {
   constructor(
     private readonly workOrders: WorkOrdersService,
     private readonly contactTasks: ContactTasksService,
+    private readonly notifications: NotificationsService,
     private readonly users: UsersService,
     private readonly auditLogs: AuditLogsService,
   ) {}
@@ -80,8 +83,13 @@ export class CustomerContactService {
     const names = await this.users.displayNames(
       tasks.flatMap((task) => task.contactedByUserId ?? []),
     );
+    const sentAt = await this.notifications.firstSentAbout(
+      workOrderId,
+      COMPLETED_EVENT,
+    );
     return {
       tasks: tasks.map((task) => toContactTask(task, names)),
+      notificationSentAt: sentAt?.toISOString() ?? null,
       canClose:
         canCloseContactTask(actor) &&
         tasks.some((task) => task.status === 'OPEN'),
