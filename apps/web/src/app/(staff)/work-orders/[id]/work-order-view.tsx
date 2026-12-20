@@ -22,6 +22,7 @@ import { api, errorMessage } from "@/lib/api";
 import { compressImage } from "@/lib/compress-image";
 import { date, dateTime, STATUS_LABELS } from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
+import { PartsInWork } from "./parts-in-work";
 import { Photo } from "./photo";
 
 export function WorkOrderView({
@@ -207,6 +208,8 @@ export function WorkOrderView({
           </p>
         )}
       </Card>
+
+      <PartsInWork order={order} />
 
       <Card title={`รูปภาพ ${order.images.length}/${MAX_IMAGES_PER_WORK_ORDER}`}>
         <div className="flex flex-wrap gap-2">
