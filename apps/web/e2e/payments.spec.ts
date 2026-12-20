@@ -102,7 +102,8 @@ test("the Receptionist takes two Payments, records the contact with a Customer w
 
   await owner.goto(path);
   await owner.getByRole("button", { name: "→ ซ่อมเสร็จ" }).click();
-  await expect(owner.getByText("ซ่อมเสร็จ").first()).toBeVisible();
+  // The button is gone once the change is made. The words alone would match it too.
+  await expect(owner.getByRole("button", { name: "→ ซ่อมเสร็จ" })).toHaveCount(0);
 
   // The Customer has no User, so a Task is open, and the list can be filtered to it
   // (AC-27).
