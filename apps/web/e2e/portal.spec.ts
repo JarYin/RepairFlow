@@ -101,7 +101,7 @@ const quotation = (page: Page, version: string) =>
     .getByRole("listitem")
     .filter({ hasText: new RegExp(`^${version} `) });
 
-test("a Customer sees what the staff recorded, then approves the Quotation (problem 1)", async ({
+test("a Customer sees what the staff recorded, then approves the Quotation, sending the same Idempotency-Key again after a failed try (AC-06, problem 1)", async ({
   browser,
 }) => {
   const owner = await signUp(browser);
