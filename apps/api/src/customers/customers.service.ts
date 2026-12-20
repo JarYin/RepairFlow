@@ -184,6 +184,15 @@ export class CustomersService {
     return rows.map((row) => row.id);
   }
 
+  /** Ids of the Devices this Customer owns. */
+  async deviceIdsOfCustomer(customerId: string): Promise<string[]> {
+    const rows = await this.database.tx
+      .select({ id: devices.id })
+      .from(devices)
+      .where(eq(devices.customerId, customerId));
+    return rows.map((row) => row.id);
+  }
+
   async deviceIdsByModel(term: string): Promise<string[]> {
     const rows = await this.database.tx
       .select({ id: devices.id })

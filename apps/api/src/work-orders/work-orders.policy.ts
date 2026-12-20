@@ -15,6 +15,14 @@ export const canViewWorkOrders = ({ role }: Actor) => role !== 'CUSTOMER';
 export const canOpenWorkOrder = ({ role }: Actor) =>
   role === 'OWNER' || role === 'RECEPTIONIST';
 
+// The Portal. A Customer reads only Work Orders whose Device is theirs, which the
+// service checks for each one with `ownsWorkOrder`.
+export const canUsePortal = ({ role, customerId }: Actor) =>
+  role === 'CUSTOMER' && customerId !== null;
+
+export const ownsWorkOrder = (actor: Actor, ownerCustomerId: string) =>
+  actor.customerId === ownerCustomerId;
+
 const isFrontDesk = canOpenWorkOrder;
 
 const isRepairer = (actor: Actor, order: Assignable) =>

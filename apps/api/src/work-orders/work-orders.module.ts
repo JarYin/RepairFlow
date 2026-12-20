@@ -12,6 +12,7 @@ import { CustomerContactController } from './customer-contact.controller.js';
 import { CustomerContactService } from './customer-contact.service.js';
 import { ImagesService } from './images.service.js';
 import { PartRequestsController } from './part-requests.controller.js';
+import { PortalWorkOrdersController } from './portal-work-orders.controller.js';
 import { WorkOrderPartsController } from './work-order-parts.controller.js';
 import { WorkOrderPartsService } from './work-order-parts.service.js';
 import { WorkOrdersController } from './work-orders.controller.js';
@@ -32,6 +33,7 @@ import { WorkOrdersService } from './work-orders.service.js';
     PartRequestsController,
     WorkOrderPartsController,
     CustomerContactController,
+    PortalWorkOrdersController,
   ],
   providers: [
     { provide: BlobStore, useFactory: createBlobStore },

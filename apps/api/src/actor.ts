@@ -15,6 +15,8 @@ export interface Actor {
   userId: string;
   sessionId: string;
   role: UserRole;
+  /** The Customer a CUSTOMER User is, and null for staff. */
+  customerId: string | null;
   shopTimezone: string;
 }
 

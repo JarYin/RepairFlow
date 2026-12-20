@@ -34,6 +34,12 @@ import {
 } from './notifications.js';
 import { recordPaymentRequestSchema, workOrderPaymentsSchema } from './payments.js';
 import {
+  portalQuotationSchema,
+  portalWorkOrderDetailSchema,
+  portalWorkOrderListQuerySchema,
+  portalWorkOrderPageSchema,
+} from './portal.js';
+import {
   quotationSchema,
   recordAnswerRequestSchema,
   sendQuotationRequestSchema,
@@ -145,6 +151,11 @@ const ROUTES: [Method, string, Operation][] = [
   ['post', '/api/work-orders/{id}/parts/issues', { summary: 'Issue reserved Parts, all lines or none', status: 201, body: issuePartsRequestSchema, response: workOrderPartsSchema, idempotent: true }],
   ['post', '/api/work-orders/{id}/parts/returns', { summary: 'Return unused issued Parts to Available', status: 201, body: returnPartsRequestSchema, response: workOrderPartsSchema }],
   ['post', '/api/work-orders/{id}/parts/defects', { summary: 'Quarantine issued Parts found defective, and reserve replacements', status: 201, body: markPartsDefectiveRequestSchema, response: workOrderPartsSchema }],
+  ['get', '/api/portal/work-orders', { summary: "A Customer's own Work Orders, newest first", query: portalWorkOrderListQuerySchema, response: portalWorkOrderPageSchema }],
+  ['get', '/api/portal/work-orders/{id}', { summary: "One of the Customer's own Work Orders with its Status History", response: portalWorkOrderDetailSchema }],
+  ['get', '/api/portal/work-orders/{id}/quotations', { summary: "Quotations of the Customer's own Work Order, newest first", response: z.array(portalQuotationSchema) }],
+  ['post', '/api/portal/work-orders/{id}/quotations/{quotationId}/approval', { summary: 'Approve a Quotation as the Customer, reserving the Parts', status: 201, response: z.array(portalQuotationSchema), idempotent: true }],
+  ['post', '/api/portal/work-orders/{id}/quotations/{quotationId}/rejection', { summary: 'Reject a Quotation as the Customer', response: z.array(portalQuotationSchema) }],
 ];
 
 export function buildOpenApiDocument(): ReturnType<typeof createDocument> {
