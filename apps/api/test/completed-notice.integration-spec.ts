@@ -133,6 +133,8 @@ describe('telling the Customer that the repair is done (AC-27, Q6)', () => {
       },
     ]);
     expect(await completedNotices(id)).toEqual([]);
+    // No Notification went out, so there is no time to show.
+    expect(tasks.body.notificationSentAt).toBeNull();
   });
 
   it('sends a Notification, and no Task, when the Customer has a User', async () => {
@@ -141,7 +143,8 @@ describe('telling the Customer that the repair is done (AC-27, Q6)', () => {
 
     expect((await changeStatus(id, 'COMPLETED')).status).toBe(200);
 
-    expect((await shop.owner.get(tasksOf(id))).body.tasks).toEqual([]);
+    const tasks = await shop.owner.get(tasksOf(id));
+    expect(tasks.body.tasks).toEqual([]);
     expect(await notificationsOf(userId)).toEqual([
       {
         work_order_id: id,
@@ -149,6 +152,13 @@ describe('telling the Customer that the repair is done (AC-27, Q6)', () => {
         body: expect.stringContaining('WO-'),
       },
     ]);
+    // The Work Order says when the Customer was told, for the Shop to see (AC-27).
+    const { rows: sent } = await admin.query<{ created_at: Date }>(
+      `SELECT created_at FROM notifications
+        WHERE work_order_id = $1 AND event_type = 'work_order.completed'`,
+      [id],
+    );
+    expect(tasks.body.notificationSentAt).toBe(sent[0].created_at.toISOString());
     // The Customer reads it as any other User does.
     const customer = new Browser(app);
     await customer.post('/api/auth/login', {

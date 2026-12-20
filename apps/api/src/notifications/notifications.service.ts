@@ -3,7 +3,7 @@ import type {
   NotificationPage,
   UnreadNotifications,
 } from '@repairflow/contracts';
-import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, min, sql } from 'drizzle-orm';
 import type { Actor } from '../actor.js';
 import { DatabaseService } from '../database/database.service.js';
 import { apiError } from '../errors.js';
@@ -43,6 +43,23 @@ export class NotificationsService {
         ...notification,
       })),
     );
+  }
+
+  /** When the first Notification of this event about the Work Order was written. */
+  async firstSentAbout(
+    workOrderId: string,
+    eventType: string,
+  ): Promise<Date | null> {
+    const [row] = await this.database.tx
+      .select({ sentAt: min(notifications.createdAt) })
+      .from(notifications)
+      .where(
+        and(
+          eq(notifications.workOrderId, workOrderId),
+          eq(notifications.eventType, eventType),
+        ),
+      );
+    return row.sentAt;
   }
 
   async list(actor: Actor, page: number): Promise<NotificationPage> {
