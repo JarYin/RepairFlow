@@ -357,6 +357,20 @@ export class UsersService {
     return rows.map((row) => row.id);
   }
 
+  /**
+   * The Customer's User, when they can read what they are told: one who has set a
+   * password and is not disabled. An invited or disabled one is as good as none.
+   */
+  async activeUserIdOfCustomer(
+    customerId: string,
+  ): Promise<string | undefined> {
+    const [row] = await this.database.tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.customerId, customerId), eq(users.status, 'ACTIVE')));
+    return row?.id;
+  }
+
   async displayNames(ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
     const rows = await this.database.tx

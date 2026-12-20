@@ -28,8 +28,10 @@ import { DatabaseService } from '../database/database.service.js';
 import { apiError } from '../errors.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { containing } from '../like.js';
+import { ContactTasksService } from '../notifications/contact-tasks.service.js';
 import { canInviteCustomers } from '../users/users.policy.js';
 import { UsersService } from '../users/users.service.js';
+import { CompletionNotice } from './completion-notice.js';
 import { OutstandingBalance } from './outstanding-balance.js';
 import { TRANSITIONS } from './transitions.js';
 import {
@@ -78,6 +80,8 @@ export class WorkOrdersService {
     private readonly auditLogs: AuditLogsService,
     private readonly inventory: InventoryService,
     private readonly balance: OutstandingBalance,
+    private readonly contactTasks: ContactTasksService,
+    private readonly completionNotice: CompletionNotice,
   ) {}
 
   async open(
@@ -134,6 +138,12 @@ export class WorkOrdersService {
       );
     }
     if (query.overdue === 'true') where.push(isOverdue(timezone));
+    // Tasks belong to another module, so ask it which Work Orders have one open.
+    if (query.openContactTask === 'true') {
+      where.push(
+        inArray(workOrders.id, await this.contactTasks.allWithOpenTask()),
+      );
+    }
     // Customers and Devices belong to another module, so ask it which Devices match.
     if (query.customer) {
       const ids = await this.customers.deviceIdsByCustomer(query.customer);
@@ -182,6 +192,9 @@ export class WorkOrdersService {
     const names = await this.users.displayNames(
       rows.flatMap((row) => row.technicianUserId ?? []),
     );
+    const withTask = await this.contactTasks.withOpenTask(
+      rows.map((row) => row.id),
+    );
     return rows.map((row) => ({
       id: row.id,
       number: row.number,
@@ -195,6 +208,7 @@ export class WorkOrdersService {
       ...owned.get(row.deviceId)!,
       promisedDate: row.promisedDate,
       overdue: row.overdue,
+      openContactTask: withTask.has(row.id),
       createdAt: row.createdAt.toISOString(),
     }));
   }
@@ -353,6 +367,8 @@ export class WorkOrdersService {
     if (to === 'CANCELLED' || to === 'COMPLETED') {
       await this.inventory.release(actor.userId, id);
     }
+    // AC-27. Before the Audit Log, so a failure anywhere leaves no notice behind.
+    if (to === 'COMPLETED') await this.completionNotice.tell(order);
     await this.record(actor, id, 'work_order.status_changed', { from, to });
   }
 

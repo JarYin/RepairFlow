@@ -13,6 +13,7 @@ const SIGNED_IN_ONLY = [
   // Sprint 4
   "/api/work-orders/00000000-0000-4000-8000-000000000000/quotations",
   "/api/work-orders/00000000-0000-4000-8000-000000000000/payments",
+  "/api/work-orders/00000000-0000-4000-8000-000000000000/contact-tasks",
 ];
 
 for (const path of SIGNED_IN_ONLY) {
@@ -29,6 +30,7 @@ const CHANGES = [
   "quotations/00000000-0000-4000-8000-000000000000/approval",
   "quotations/00000000-0000-4000-8000-000000000000/rejection",
   "payments",
+  "contact-tasks/00000000-0000-4000-8000-000000000000/close",
 ].map(
   (path) => `/api/work-orders/00000000-0000-4000-8000-000000000000/${path}`,
 );

@@ -50,6 +50,9 @@ export function allowedStatuses(
     .map(([status]) => status as WorkOrderStatus);
 }
 
+// Every staff role reads the Tasks. The Technician has no part in them (AC-28).
+export const canCloseContactTask = canOpenWorkOrder;
+
 export const canAssignTechnician = (actor: Actor, order: Assignable) =>
   isFrontDesk(actor) && order.status !== 'DELIVERED';
 

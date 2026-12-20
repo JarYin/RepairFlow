@@ -26,6 +26,7 @@ import { date, dateTime, STATUS_LABELS } from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
 import { useMe } from "../../staff-shell";
 import { Photo } from "./photo";
+import { QuotationSection } from "./quotation-section";
 
 const INVITE_BUTTON = {
   NONE: "เชิญ Customer",
@@ -260,6 +261,8 @@ export function WorkOrderView({
           )}
         </Card>
       )}
+
+      <QuotationSection order={order} path={path} onOrderChange={setData} />
 
       <Card title="ผลการซ่อม">
         {order.allowed.editRepairNotes ? (
