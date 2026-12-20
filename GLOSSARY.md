@@ -169,7 +169,7 @@ _Avoid_: Expired, banned, disabled
 _Avoid_: Alert, message, email
 
 **Customer Contact Task**:
-รายการที่บอกพนักงานว่าต้องติดต่อ Customer ที่ไม่มี User หรือยังไม่รับทราบเหตุการณ์สำคัญ พร้อมบันทึกช่องทางและผู้ติดต่อ
+รายการที่บอกพนักงานว่าต้องติดต่อ Customer ที่ไม่มี User ที่ใช้งานได้ (ไม่มี User หรือ User ยังเป็น `INVITED` หรือ `DISABLED`) เมื่อ Work Order เป็น COMPLETED พร้อมบันทึกช่องทางและผู้ติดต่อ Customer ที่มี User ที่ `ACTIVE` ได้ Notification แทน ไม่เกิด Task
 _Avoid_: Reminder, follow-up
 
 **Audit Log**:

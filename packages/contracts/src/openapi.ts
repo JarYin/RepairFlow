@@ -26,9 +26,11 @@ import {
   updatePartRequestSchema,
 } from './inventory.js';
 import {
+  closeContactTaskRequestSchema,
   notificationListQuerySchema,
   notificationPageSchema,
   unreadNotificationsSchema,
+  workOrderContactTasksSchema,
 } from './notifications.js';
 import { recordPaymentRequestSchema, workOrderPaymentsSchema } from './payments.js';
 import {
@@ -136,6 +138,8 @@ const ROUTES: [Method, string, Operation][] = [
   ['post', '/api/work-orders/{id}/quotations/{quotationId}/rejection', { summary: "Record a Customer's rejection", body: recordAnswerRequestSchema, response: z.array(quotationSchema) }],
   ['get', '/api/work-orders/{id}/payments', { summary: 'Payments and Outstanding Balance of a Work Order', response: workOrderPaymentsSchema }],
   ['post', '/api/work-orders/{id}/payments', { summary: 'Record a Payment taken from the Customer', status: 201, body: recordPaymentRequestSchema, response: workOrderPaymentsSchema, idempotent: true }],
+  ['get', '/api/work-orders/{id}/contact-tasks', { summary: 'Customer Contact Tasks of a Work Order', response: workOrderContactTasksSchema }],
+  ['post', '/api/work-orders/{id}/contact-tasks/{taskId}/close', { summary: 'Close a Customer Contact Task with the channel used', body: closeContactTaskRequestSchema, response: workOrderContactTasksSchema }],
   ['get', '/api/work-orders/{id}/parts', { summary: 'Reservations and Part Requests of a Work Order', response: workOrderPartsSchema }],
   ['post', '/api/work-orders/{id}/parts/issues', { summary: 'Issue reserved Parts, all lines or none', status: 201, body: issuePartsRequestSchema, response: workOrderPartsSchema, idempotent: true }],
   ['post', '/api/work-orders/{id}/parts/returns', { summary: 'Return unused issued Parts to Available', status: 201, body: returnPartsRequestSchema, response: workOrderPartsSchema }],

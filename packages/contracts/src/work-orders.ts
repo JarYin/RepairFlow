@@ -59,6 +59,8 @@ export const workOrderListQuerySchema = z.object({
   customer: optionalText(100),
   q: optionalText(100),
   overdue: z.enum(['true', 'false']).optional(),
+  // Only 'true' filters: the Work Orders with a Customer Contact Task not yet closed.
+  openContactTask: z.enum(['true', 'false']).optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),
 });
 export type WorkOrderListQuery = z.infer<typeof workOrderListQuerySchema>;
@@ -72,6 +74,8 @@ export const workOrderSummarySchema = z.object({
   device: deviceSchema,
   promisedDate: z.iso.date().nullable(),
   overdue: z.boolean(),
+  // A Customer Contact Task of this Work Order is still to be done.
+  openContactTask: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type WorkOrderSummary = z.infer<typeof workOrderSummarySchema>;
