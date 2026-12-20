@@ -12,9 +12,12 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { DatabaseService } from '../database/database.service.js';
 import { apiError } from '../errors.js';
 import { containing } from '../like.js';
-import { canInviteCustomers } from '../users/users.policy.js';
 import { UsersService } from '../users/users.service.js';
-import { canCreateCustomers, canViewCustomers } from './customers.policy.js';
+import {
+  canCreateCustomers,
+  canInviteCustomers,
+  canViewCustomers,
+} from './customers.policy.js';
 import { customers, devices } from './customers.tables.js';
 
 const toCustomer = (row: typeof customers.$inferSelect): Customer => ({
@@ -85,10 +88,13 @@ export class CustomersService {
     id: string,
   ): Promise<{ user: User; link: AccessLink }> {
     forbidUnless(canInviteCustomers(actor.role));
+    // Locked until commit, so that two first invites for one Customer take turns: the
+    // second finds the User the first made instead of failing on the unique index.
     const [customer] = await this.database.tx
       .select()
       .from(customers)
-      .where(eq(customers.id, id));
+      .where(eq(customers.id, id))
+      .for('no key update');
     if (!customer) throw apiError(404, 'NOT_FOUND', 'ไม่พบ Customer');
     const loginId = customer.phone?.replace(/[\s().-]/g, '') ?? '';
     if (!/^\+?\d{6,20}$/.test(loginId)) {

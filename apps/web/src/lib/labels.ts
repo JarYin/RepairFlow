@@ -39,6 +39,9 @@ export const CHANNEL_TEXT: Record<DecisionChannel, string> = {
   OTHER: "อื่น ๆ",
 };
 
+// The channels a person at the Shop can name: the Portal is the Customer's own.
+export const SHOP_CHANNELS = ["PHONE", "WALK_IN", "OTHER"] as const;
+
 export const BUCKET_LABELS: Record<StockBucket, string> = {
   AVAILABLE: "Available",
   RESERVED: "Reserved",

@@ -378,6 +378,26 @@ describe('the Idempotency-Key of an Approval (AC-06)', () => {
     expect(await stockOf(partId)).toMatchObject({ available: 1, reserved: 1 });
   });
 
+  it('does the work afresh for a key whose first request was refused with a 4xx', async () => {
+    const { id, partId, quotationId } = await waiting(2);
+    const key = randomUUID();
+    await expire(quotationId);
+    const refused = await approve(id, quotationId, key);
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe('QUOTATION_EXPIRED');
+    await admin.query(
+      `UPDATE quotations SET expires_at = now() + interval '1 day' WHERE id = $1`,
+      [quotationId],
+    );
+
+    const again = await approve(id, quotationId, key);
+
+    // Not the refusal again: a failed request leaves nothing under its key.
+    expect(again.status).toBe(201);
+    expect((await detailOf(id)).status).toBe('IN_PROGRESS');
+    expect(await stockOf(partId)).toMatchObject({ available: 1, reserved: 1 });
+  });
+
   it('refuses a key used for another answer', async () => {
     const first = await waiting();
     const second = await waiting();

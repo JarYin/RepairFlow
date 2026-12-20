@@ -381,6 +381,25 @@ describe('sending an Issue again (AC-06)', () => {
     expect(await written(workOrderId)).toEqual(before);
   });
 
+  it('does the work afresh for a key whose first request was refused with a 4xx', async () => {
+    const { workOrderId, lines } = await reserved(3);
+    const key = randomUUID();
+    const body = [{ ...lines[0], quantity: 1 }];
+    await setStatus(workOrderId, 'DIAGNOSING');
+    const refused = await issue(workOrderId, body, { key });
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe('NOT_IN_PROGRESS');
+    await setStatus(workOrderId, 'IN_PROGRESS');
+
+    const again = await issue(workOrderId, body, { key });
+
+    // Not the refusal again: a failed request leaves nothing under its key.
+    expect(again.status).toBe(201);
+    expect(await written(workOrderId)).toMatchObject([
+      { issued: 1, issues: 1 },
+    ]);
+  });
+
   it('issues once for two requests with one key at the same time', async () => {
     const { workOrderId, lines } = await reserved(3);
     const key = randomUUID();

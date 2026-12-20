@@ -35,7 +35,7 @@
 
 | AC | ระดับ | เทสต์ที่ชื่ออ้างรหัส |
 |---|---|---|
-| AC-06 (ส่วน Approval และ Payment) | Integration | `approvals`: the Idempotency-Key of an Approval, `payments`: Idempotency-Key, `portal`: the Customer's own answer, `failure-table`: row 3 |
+| AC-06 (ส่วน Approval และ Payment) | Integration, E2E | `approvals`: the Idempotency-Key of an Approval, `payments`: Idempotency-Key, `portal`: the Customer's own answer, `failure-table`: row 3, `quotations.spec`, `payments.spec`, `portal.spec` (ส่ง key เดิมซ้ำ) |
 | AC-11 | Integration, E2E | `quotations`: sending a Quotation, what is kept of each line, `full-workflow`: a Work Order goes from RECEIVED to DELIVERED |
 | AC-12 | Integration, E2E | `quotations`: a new version, `approvals`: a Quotation that cannot be answered, `quotations.spec`: a new version replaces the old |
 | AC-13 | Integration, E2E | `approvals`: a Staff-recorded Approval, `portal`: the Customer's own answer, `full-workflow`: a Customer who opens another Customer's job |
@@ -55,4 +55,16 @@
 | AC-35 | Integration, E2E | `payments`: a CANCELLED Work Order, `payments.spec` สองเรื่อง, `full-workflow`: a job cancelled after part of it was issued |
 | AC-36 | E2E | `full-workflow`: a Work Order goes from RECEIVED to DELIVERED, each role doing its own part |
 
-AC ที่ไม่มีเทสต์ที่ชื่ออ้างรหัส: ไม่มี ข้อที่มีเทสต์ระดับเดียวคือ AC-14 (ความล้มเหลวกลาง transaction ฉีดข้อผิดพลาดได้เฉพาะ integration), AC-06 และ AC-16 ซึ่งเป็น integration ตามตารางความล้มเหลว (ส่วน AC-06 ของ Approval และ Payment มี E2E ที่ส่ง key เดิมซ้ำใน `quotations.spec`, `payments.spec` และ `portal.spec` แต่ชื่อเทสต์ไม่ได้อ้างรหัส)
+AC ที่ไม่มีเทสต์ที่ชื่ออ้างรหัส: ไม่มี ข้อที่มีเทสต์ระดับเดียวคือ AC-14 (ความล้มเหลวกลาง transaction ฉีดข้อผิดพลาดได้เฉพาะ integration), AC-06 และ AC-16 ซึ่งเป็น integration ตามตารางความล้มเหลว (ส่วน AC-06 ของ Approval และ Payment มี E2E ที่ส่ง key เดิมซ้ำใน `quotations.spec`, `payments.spec` และ `portal.spec` ซึ่งหลังรีวิวโค้ดชื่อเทสต์อ้างรหัส AC-06 แล้ว)
+
+### แก้ตามรีวิวโค้ด (branch `s04/review-fixes`)
+
+แก้แล้ว:
+
+- เชิญ Customer ครั้งแรกพร้อมกันสองคำขอ: เดิมทั้งคู่อ่านไม่เจอ User แล้วต่างก็ insert ตัวที่สองชน `UNIQUE (shop_id, customer_id)` และ `insert()` รายงานเป็น `LOGIN_ID_TAKEN` พร้อมข้อความผิด (จำลองซ้ำได้จริง: 6 คำขอพร้อมกัน ได้ 201 สองและ 409 สี่) แก้โดย `CustomersService.issueAccessLink` ล็อกแถว Customer (`FOR NO KEY UPDATE`) ก่อนอ่าน คำขอหลังจึงเจอ User INVITED ของคำขอแรกและออกลิงก์ใหม่ ลิงก์เดิมใช้ไม่ได้ มีเทสต์ concurrent ใน `customer-access.integration-spec.ts` ที่เห็นล้มก่อนแก้ ไม่เลือกวิธีแยกชื่อ constraint เพราะตอนชนทั้ง `login_id` และ `customer_id` Postgres รายงานตัวใดตัวหนึ่ง จึงไม่แน่นอน
+- `canAnswer` ของ Portal หลัง approve/reject: อ่านสถานะ Work Order ใหม่หลังตอบก่อนสร้างผลลัพธ์ แต่ไม่มีเทสต์ที่เห็นความต่าง เพราะ Work Order มี Quotation ที่ SENT ได้ใบเดียวและใบนั้นเพิ่งถูกตอบ `canAnswer` จึงเป็น false ทุกใบไม่ว่าสถานะที่อ่านไว้เป็นอะไร เป็นความเสี่ยงแฝงที่แก้ไว้ก่อน
+- Idempotency-Key หลัง 4xx: ไม่ใช่ปัญหา `IdempotencyService.run` เขียน key และคำตอบใน transaction ของคำขอ error จึง rollback แล้ว key หายไปด้วย (ไม่เก็บคำตอบที่ล้มเหลว) เพิ่มเทสต์ integration ว่าส่ง key เดิมหลัง 409 แล้วทำงานใหม่ได้ ใน `approvals`, `portal` และ `issue` (ของ Payment และ Receipt มีอยู่แล้ว) ไม่แก้โค้ดฝั่งเว็บหรือ API
+- ชื่อเทสต์ E2E ของ AC-06 ใน `quotations.spec`, `payments.spec`, `portal.spec` อ้างรหัสแล้ว และตาราง AC ข้างบนปรับแล้ว (`parts-in-work.spec` ที่ส่ง key เดิมซ้ำเหมือนกันอยู่ใน Sprint 3 ไม่ได้แตะ)
+- ซ้ำซ้อน: `CHANNEL_TEXT` และตัวเลือกช่องทางของ Shop อยู่ที่ `lib/labels.ts` ที่เดียว, `canViewOwnQuotations` ใช้ `canUsePortal` ของ work-orders.policy (quotations เรียก work-orders อยู่แล้ว depcruise ผ่าน), `canInviteCustomers` ย้ายไป `customers.policy.ts` และตรวจที่ `CustomersService` ที่เดียว (`UsersService.issueCustomerLink` ไม่ตรวจซ้ำ ผู้เรียกต้องตรวจและล็อก Customer), `eventType` ของ Contact Task เป็น enum `contactTaskEventSchema` ใน contracts และคอลัมน์ Drizzle ใช้ชนิดเดียวกัน, เว็บใช้ type `InvitedUser` จาก contracts, เว้นบรรทัดใน `completion-notice.ts`, เพิ่ม Customer Portal (Portal) ใน `GLOSSARY.md`
+
+ไม่ได้ทำ: แยก `work-orders.service.ts`, รวม component Quotation ของ Portal กับของพนักงาน, ย้าย NotificationList และไม่แตะตรรกะสิทธิ์ฝั่งเว็บ ตามที่สั่ง

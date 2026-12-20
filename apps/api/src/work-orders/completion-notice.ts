@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import type { ContactTaskEvent } from '@repairflow/contracts';
 import { CustomersService } from '../customers/customers.service.js';
 import { ContactTasksService } from '../notifications/contact-tasks.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { UsersService } from '../users/users.service.js';
-export const COMPLETED_EVENT = 'work_order.completed';
+
+export const COMPLETED_EVENT: ContactTaskEvent = 'work_order.completed';
 
 /** What of the Work Order is needed. Not its record, which would import its service. */
 export interface CompletedWorkOrder {

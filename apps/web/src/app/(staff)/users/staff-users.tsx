@@ -1,6 +1,6 @@
 "use client";
 
-import type { AccessLink, User } from "@repairflow/contracts";
+import type { AccessLink, InvitedUser, User } from "@repairflow/contracts";
 import { useState, type FormEvent } from "react";
 import { RecoveryCodes } from "@/components/recovery-codes";
 import {
@@ -46,7 +46,7 @@ export function StaffUsers() {
     event.preventDefault();
     const form = event.currentTarget;
     void act(async () => {
-      const invited = await api<{ user: User; link: AccessLink }>(
+      const invited = await api<InvitedUser>(
         "POST",
         "/api/users",
         Object.fromEntries(new FormData(form)),

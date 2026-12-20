@@ -549,6 +549,31 @@ describe("the Customer's own answer (AC-13, AC-06)", () => {
     expect(rows[0].n).toBe(1);
   });
 
+  it('does the work afresh for a key whose first request was refused with a 4xx', async () => {
+    const own = await waiting(shop.owner, a);
+    const key = randomUUID();
+    const send = () =>
+      a.browser.send('post', approvalOf(own.id, own.quotationId), undefined, {
+        'idempotency-key': key,
+      });
+    await expire(own.quotationId);
+    const refused = await send();
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe('QUOTATION_EXPIRED');
+    await admin.query(
+      `UPDATE quotations SET expires_at = now() + interval '1 day' WHERE id = $1`,
+      [own.quotationId],
+    );
+
+    const again = await send();
+
+    // Not the refusal again: a failed request leaves nothing under its key.
+    expect(again.status).toBe(201);
+    expect((await a.browser.get(portal(own.id))).body.status).toBe(
+      'IN_PROGRESS',
+    );
+  });
+
   it('needs an Idempotency-Key to approve', async () => {
     const own = await waiting(shop.owner, a);
     const before = await everything();

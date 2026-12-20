@@ -32,6 +32,10 @@ export type UnreadNotifications = z.infer<typeof unreadNotificationsSchema>;
 
 export const contactTaskStatusSchema = z.enum(['OPEN', 'DONE']);
 
+/** What a Task is for. Only a finished repair so far. */
+export const contactTaskEventSchema = z.enum(['work_order.completed']);
+export type ContactTaskEvent = z.infer<typeof contactTaskEventSchema>;
+
 /** The Shop closes it by saying how it reached the Customer. Never the Portal. */
 export const closeContactTaskRequestSchema = z.object({
   contactChannel: decisionChannelSchema.exclude(['PORTAL']),
@@ -40,7 +44,7 @@ export type CloseContactTaskRequest = z.infer<typeof closeContactTaskRequestSche
 
 export const contactTaskSchema = z.object({
   id: z.uuid(),
-  eventType: z.string(),
+  eventType: contactTaskEventSchema,
   status: contactTaskStatusSchema,
   contactChannel: decisionChannelSchema.nullable(),
   /** The staff member who contacted the Customer, once it is closed. */

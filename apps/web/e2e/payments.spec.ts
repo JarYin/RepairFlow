@@ -66,7 +66,7 @@ async function invite(
 const inDays = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
-test("the Receptionist takes two Payments, records the contact with a Customer who has no User and returns the device (AC-27, AC-28, AC-29, AC-31, AC-35)", async ({
+test("the Receptionist takes two Payments, records the contact with a Customer who has no User and returns the device (AC-06, AC-27, AC-28, AC-29, AC-31, AC-35)", async ({
   browser,
 }) => {
   const owner = await signUp(browser);

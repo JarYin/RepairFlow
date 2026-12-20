@@ -2,25 +2,15 @@
 
 import type {
   ContactTask,
-  DecisionChannel,
   WorkOrderContactTasks,
   WorkOrderDetail,
 } from "@repairflow/contracts";
 import { useState, type FormEvent } from "react";
 import { Button, Card, ErrorNote, Field, Select } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { dateTime } from "@/lib/labels";
+import { CHANNEL_TEXT, dateTime, SHOP_CHANNELS } from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
 import { useMe } from "../../staff-shell";
-
-const CHANNEL_TEXT: Record<DecisionChannel, string> = {
-  PORTAL: "Portal",
-  PHONE: "โทรศัพท์",
-  WALK_IN: "มาที่ร้าน",
-  OTHER: "อื่น ๆ",
-};
-// A Task is closed by the Shop reaching out, which the Portal never is.
-const SHOP_CHANNELS = ["PHONE", "WALK_IN", "OTHER"] as const;
 
 /**
  * Section E of the Work Order: how the Customer was told the repair is done. A Customer
