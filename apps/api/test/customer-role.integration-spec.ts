@@ -121,6 +121,9 @@ const BODIES: Record<string, object> = {
   },
   'post /api/work-orders/:id/quotations/:id/approval': { channel: 'PHONE' },
   'post /api/work-orders/:id/quotations/:id/rejection': { channel: 'PHONE' },
+  'post /api/work-orders/:id/contact-tasks/:id/close': {
+    contactChannel: 'PHONE',
+  },
   'post /api/work-orders/:id/payments': { amountSatang: 1, method: 'CASH' },
   'post /api/work-orders/:id/parts/issues': {
     lines: [{ reservationId: ANY_ID, quantity: 1 }],
