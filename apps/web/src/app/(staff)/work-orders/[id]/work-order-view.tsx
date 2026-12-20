@@ -23,6 +23,7 @@ import { compressImage } from "@/lib/compress-image";
 import { date, dateTime, STATUS_LABELS } from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
 import { Photo } from "./photo";
+import { QuotationSection } from "./quotation-section";
 
 export function WorkOrderView({
   id,
@@ -187,6 +188,8 @@ export function WorkOrderView({
           )}
         </Card>
       )}
+
+      <QuotationSection order={order} path={path} onOrderChange={setData} />
 
       <Card title="ผลการซ่อม">
         {order.allowed.editRepairNotes ? (
