@@ -80,7 +80,7 @@ async function openWorkOrder(
 ) {
   await page.goto("/work-orders/new");
   await page.getByLabel("ชื่อ Customer *").fill(customer);
-  if (phone) await page.getByLabel("เบอร์โทร").fill(phone);
+  if (phone) await page.locator(`input[name="phone"]`).fill(phone);
   await page.getByLabel("รุ่น *").fill("iPhone 13");
   await page.getByLabel("อาการเสีย *").fill("จอไม่ติด");
   if (photo) await page.getByLabel(/^รูปภาพ/).setInputFiles(PHOTO);
