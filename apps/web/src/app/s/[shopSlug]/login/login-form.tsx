@@ -1,11 +1,12 @@
 "use client";
 
+import type { Me } from "@repairflow/contracts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, ErrorNote, Field, Input, Narrow } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { rememberShop } from "@/lib/session";
+import { homePath, rememberShop } from "@/lib/session";
 
 export function LoginForm({ shopSlug }: { shopSlug: string }) {
   const router = useRouter();
@@ -18,9 +19,12 @@ export function LoginForm({ shopSlug }: { shopSlug: string }) {
     setBusy(true);
     setError(undefined);
     try {
-      await api("POST", "/api/auth/login", { shopSlug, ...values });
+      const me = await api<Me>("POST", "/api/auth/login", {
+        shopSlug,
+        ...values,
+      });
       rememberShop(shopSlug);
-      router.push("/work-orders");
+      router.push(homePath(me.user.role));
     } catch (failure) {
       setError(errorMessage(failure));
       setBusy(false);
@@ -31,7 +35,7 @@ export function LoginForm({ shopSlug }: { shopSlug: string }) {
     <Narrow title="เข้าสู่ระบบ">
       <p className="text-sm text-neutral-500">ร้าน {shopSlug}</p>
       <form className="space-y-3" onSubmit={submit}>
-        <Field label="ชื่อผู้ใช้">
+        <Field label="ชื่อผู้ใช้" hint="Customer ใช้เบอร์โทรที่ให้ร้านไว้">
           <Input
             name="loginId"
             autoComplete="username"

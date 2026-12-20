@@ -48,7 +48,9 @@ export class WorkOrderPartsService {
     idempotencyKey: string,
   ): Promise<WorkOrderParts> {
     // Without a lock, which must not come before the key's. A stored answer skips
-    // the work below, so this is also the check for it.
+    // the work below, so this is also the check for it. A Customer is turned away
+    // before the lookup, so the answer does not say whether the Work Order exists.
+    forbidUnless(canViewWorkOrders(actor));
     forbidUnless(canIssueParts(actor, await this.workOrders.find(workOrderId)));
     return this.idempotency.run(
       {
@@ -116,6 +118,7 @@ export class WorkOrderPartsService {
    * that its status and Technician cannot change under the movement.
    */
   private async takingBack(actor: Actor, workOrderId: string) {
+    forbidUnless(canViewWorkOrders(actor));
     const order = await this.workOrders.find(workOrderId, { lock: true });
     forbidUnless(canTakeBackParts(actor, order));
     // CANCELLED too: what a cancelled repair was issued still has to come back.
