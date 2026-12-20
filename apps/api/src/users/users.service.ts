@@ -14,7 +14,7 @@ import { DatabaseService } from '../database/database.service.js';
 import { isUniqueViolation } from '../database/errors.js';
 import { apiError } from '../errors.js';
 import { randomToken, sha256 } from './secrets.js';
-import { canManageStaff } from './users.policy.js';
+import { canInviteCustomers, canManageStaff } from './users.policy.js';
 import { accessLinks, recoveryCodes, users } from './users.tables.js';
 
 export type UserRecord = typeof users.$inferSelect;
@@ -74,6 +74,7 @@ export class UsersService {
 
   private async insert(
     values: Omit<typeof users.$inferInsert, 'shopId' | 'id'>,
+    taken = 'ชื่อผู้ใช้นี้มีในร้านแล้ว',
   ): Promise<UserRecord> {
     try {
       const [row] = await this.database.tx
@@ -83,7 +84,7 @@ export class UsersService {
       return row;
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw apiError(409, 'LOGIN_ID_TAKEN', 'ชื่อผู้ใช้นี้มีในร้านแล้ว');
+        throw apiError(409, 'LOGIN_ID_TAKEN', taken);
       }
       throw error;
     }
@@ -118,6 +119,59 @@ export class UsersService {
       details: { role, loginId },
     });
     return { user: toUser(row), link: await this.writeLink(actor.userId, row) };
+  }
+
+  /**
+   * A link for the Customer's User, which is created, still INVITED, if there is none:
+   * an invite until the password is set, a reset after. Only the newest link works.
+   * The caller says what the User signs in with, which is the Customer's phone.
+   */
+  async issueCustomerLink(
+    actor: Actor,
+    customer: { id: string; name: string },
+    loginId: string,
+  ): Promise<{ user: User; link: AccessLink }> {
+    forbidUnless(canInviteCustomers(actor.role));
+    const [existing] = await this.database.tx
+      .select()
+      .from(users)
+      .where(eq(users.customerId, customer.id));
+    if (existing?.status === 'DISABLED') {
+      throw apiError(409, 'USER_DISABLED', 'บัญชีนี้ถูกปิดอยู่');
+    }
+    let row = existing;
+    if (!row) {
+      row = await this.insert(
+        {
+          role: 'CUSTOMER',
+          status: 'INVITED',
+          displayName: customer.name,
+          loginId,
+          customerId: customer.id,
+        },
+        'เบอร์โทรนี้เป็นชื่อผู้ใช้ของบัญชีอื่นในร้านแล้ว',
+      );
+      await this.auditLogs.record({
+        actorUserId: actor.userId,
+        action: 'user.invited',
+        entityType: 'user',
+        entityId: row.id,
+        details: { role: 'CUSTOMER', loginId, customerId: customer.id },
+      });
+    }
+    return { user: toUser(row), link: await this.writeLink(actor.userId, row) };
+  }
+
+  /** Whether each of these Customers has a User, and in what state. */
+  async customerStatuses(
+    customerIds: string[],
+  ): Promise<Map<string, User['status']>> {
+    if (customerIds.length === 0) return new Map();
+    const rows = await this.database.tx
+      .select({ customerId: users.customerId, status: users.status })
+      .from(users)
+      .where(inArray(users.customerId, customerIds));
+    return new Map(rows.map((row) => [row.customerId!, row.status]));
   }
 
   /** A Receptionist or Technician. An Owner is not managed from the app. */

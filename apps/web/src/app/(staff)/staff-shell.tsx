@@ -2,7 +2,8 @@
 
 import type { Me } from "@repairflow/contracts";
 import Link from "next/link";
-import { createContext, useContext, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { Button, ErrorNote } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/labels";
@@ -15,7 +16,14 @@ const MeContext = createContext<Me | null>(null);
 export const useMe = () => useContext(MeContext)!;
 
 export function StaffShell({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const { data: me, error } = useLoad<Me>("/api/auth/me");
+  const isCustomer = me?.user.role === "CUSTOMER";
+
+  // A Customer has their own pages, and none of these are theirs.
+  useEffect(() => {
+    if (isCustomer) router.replace("/portal");
+  }, [isCustomer, router]);
 
   if (error) {
     return (
@@ -24,7 +32,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  if (!me) return <main className="p-4">กำลังโหลด…</main>;
+  if (!me || isCustomer) return <main className="p-4">กำลังโหลด…</main>;
 
   async function logOut() {
     await api("POST", "/api/auth/logout").catch(() => {});
@@ -40,7 +48,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
           <strong>{me.shop.name}</strong>
           <nav className="flex gap-3 text-sm">
             <Link href="/work-orders">Work Orders</Link>
-            {me.user.role !== "CUSTOMER" && <Link href="/parts">Parts</Link>}
+            <Link href="/parts">Parts</Link>
             {me.user.role === "OWNER" && <Link href="/users">พนักงาน</Link>}
             <NotificationsLink />
           </nav>

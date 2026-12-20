@@ -1,11 +1,11 @@
 "use client";
 
-import { passwordSchema } from "@repairflow/contracts";
+import { passwordSchema, type Me } from "@repairflow/contracts";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, ErrorNote, Field, Input, Narrow } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { rememberShop } from "@/lib/session";
+import { homePath, rememberShop } from "@/lib/session";
 
 /** Where an invite or reset link lands. */
 export function AccessForm({ shopSlug }: { shopSlug: string }) {
@@ -23,13 +23,13 @@ export function AccessForm({ shopSlug }: { shopSlug: string }) {
     // After the #, which browsers never send, so the token stays out of server logs.
     const token = window.location.hash.slice(1);
     try {
-      await api("POST", "/api/auth/access-link", {
+      const me = await api<Me>("POST", "/api/auth/access-link", {
         shopSlug,
         token,
         password: password.data,
       });
       rememberShop(shopSlug);
-      router.push("/work-orders");
+      router.push(homePath(me.user.role));
     } catch (failure) {
       setError(errorMessage(failure));
     }
