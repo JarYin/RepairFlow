@@ -19,12 +19,14 @@ export const updateUserRequestSchema = z.object({
 });
 export type UpdateUserRequest = z.infer<typeof updateUserRequestSchema>;
 
+export const userStatusSchema = z.enum(['INVITED', 'ACTIVE', 'DISABLED']);
+
 export const userSchema = z.object({
   id: z.uuid(),
   displayName: z.string(),
   loginId: z.string(),
   role: userRoleSchema,
-  status: z.enum(['INVITED', 'ACTIVE', 'DISABLED']),
+  status: userStatusSchema,
 });
 export type User = z.infer<typeof userSchema>;
 
@@ -37,6 +39,7 @@ export const accessLinkSchema = z.object({
 export type AccessLink = z.infer<typeof accessLinkSchema>;
 
 export const invitedUserSchema = z.object({ user: userSchema, link: accessLinkSchema });
+export type InvitedUser = z.infer<typeof invitedUserSchema>;
 
 export const technicianSchema = z.object({ id: z.uuid(), displayName: z.string() });
 export type Technician = z.infer<typeof technicianSchema>;

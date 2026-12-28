@@ -11,7 +11,7 @@
 |  WO-1042   [IN_PROGRESS]   Promised Date 2026-11-20
 |
 |  A. Summary
-|     Customer: Somchai (has User)      [Invite Customer]{R} [ไม่ระบุ: O]
+|     Customer: Somchai (has User)      [Invite Customer]{O R}
 |     Device:   iPhone 13
 |     Problem:  screen does not turn on
 |     Repair notes: display connector replaced   [Edit]{O T}
@@ -46,10 +46,10 @@
 |     Waiting for parts: [-> IN_PROGRESS]{O T} shown only when no Part Request is queued
 |
 |  E. Customer contact (after COMPLETED)
-|     Customer has User    -> Notification sent 2026-11-15 10:20
-|     Customer has no User -> Customer Contact Task: OPEN
-|        Channel * [Phone v]  Contacted by: Somsri  [Save] [ไม่ระบุ: T]
-|     [ยังไม่ตัดสิน Q6] AC-27: Customer ที่มี User แต่ยังไม่รับทราบ ต้องเกิด Task หรือไม่
+|     Customer has an ACTIVE User -> Notification sent 2026-11-15 10:20, no Task
+|     Otherwise (no User, INVITED or DISABLED) -> Customer Contact Task: OPEN
+|        Channel * [Phone v]  Contacted by: Somsri  [Save]{O R}
+|     AC-27: Customer ที่มี User ได้ Notification อย่างเดียว ไม่เกิด Task แม้ยังไม่ได้เปิดอ่าน
 |
 |  F. Payment
 |     Approved Quotation total      2,500.00
@@ -105,16 +105,16 @@
 |---|---|---|---|---|---|
 | A ดูข้อมูลและผู้รับผิดชอบ | ได้ | ได้ | ได้ | ได้ | ใช้ [Customer Portal](customer-portal.md) |
 | A มอบหมาย Technician | ได้ | ได้ | ไม่ได้ | ไม่ได้ | ไม่ได้ |
-| A ออกลิงก์เชิญ Customer | `[ไม่ระบุ]` | ได้ | ไม่ได้ | ไม่ได้ | ไม่ได้ |
+| A ออกลิงก์เชิญ Customer | ได้ | ได้ | ไม่ได้ | ไม่ได้ | ไม่ได้ |
 | A บันทึกผลการซ่อม | ได้ | ไม่ได้ | ได้ | ไม่ได้ | ไม่ได้ |
 | B เปลี่ยนสถานะงานซ่อม | ได้ | ไม่ได้ | ได้ | ไม่ได้ | ไม่ได้ |
 | B ยกเลิก | ได้ | ได้ | ไม่ได้ | ไม่ได้ | ไม่ได้ |
 | C ออกและส่ง Quotation | ได้ | ได้ | ไม่ได้ | ไม่ได้ | ไม่ได้ |
 | C บันทึกคำตอบแทน Customer | ได้ | ได้ | ไม่ได้ | ไม่ได้ | ตอบเองใน Portal |
 | D Issue, คืน Part, Part เสีย | ได้ | ไม่ได้ | ได้ | ไม่ได้ | ไม่ได้ |
-| E บันทึก Customer Contact Task | `[ไม่ระบุ]` | `[ไม่ระบุ]` | `[ไม่ระบุ]` | `[ไม่ระบุ]` | ไม่ได้ |
+| E บันทึก Customer Contact Task | ได้ | ได้ | ไม่ได้ | ไม่ได้ | ไม่ได้ |
 | F บันทึก Payment, เปลี่ยนเป็น DELIVERED | ได้ | ได้ | ไม่ได้ | ไม่ได้ | ไม่ได้ |
-| C, D, F, G อ่าน | ได้ | ได้ | ได้ | ได้ | เฉพาะที่อยู่ใน Portal |
+| C, D, E, F, G อ่าน | ได้ | ได้ | ได้ | ได้ | เฉพาะที่อยู่ใน Portal |
 
 Expired Shop เห็นทุกส่วนแบบอ่านอย่างเดียว
 
@@ -122,12 +122,6 @@ Expired Shop เห็นทุกส่วนแบบอ่านอย่า�
 
 AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-08, AC-09, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-17, AC-18, AC-19, AC-20, AC-21, AC-22, AC-23, AC-24, AC-25, AC-26, AC-27, AC-28, AC-29, AC-30, AC-31, AC-32, AC-33, AC-34, AC-35, AC-36
 
-## เรื่องที่ยังไม่ตัดสิน
-
-| คำถาม | AC | สิ่งที่ขึ้นกับคำตอบ |
-|---|---|---|
-| [ยังไม่ตัดสิน Q6] | AC-27 | ส่วน E ต้องแสดง Task ให้ Customer ที่มี User ด้วยหรือไม่ |
-
 ## เรื่องที่เอกสารยังไม่ได้กำหนด
 
-ป้าย `[ไม่ระบุ]` บนหน้านี้ชี้ไปที่[รายการในหน้ารวม](README.md#สิ่งที่พบระหว่างทำ-wireframe) ได้แก่ สิทธิ์ของ Customer Contact Task, สิทธิ์แนบรูปหลังเปิดงาน, ผู้สั่ง `RESERVE` ของชิ้นทดแทน, ลิงก์เชิญ Customer ของ Owner และการส่งต่อหลังตรวจเสร็จ
+ป้าย `[ไม่ระบุ]` บนหน้านี้ชี้ไปที่[รายการในหน้ารวม](README.md#สิ่งที่พบระหว่างทำ-wireframe) ได้แก่ สิทธิ์แนบรูปหลังเปิดงาน, ผู้สั่ง `RESERVE` ของชิ้นทดแทน และการส่งต่อหลังตรวจเสร็จ

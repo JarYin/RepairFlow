@@ -344,6 +344,7 @@ describe('a move while stock arrives', () => {
         userId: shop.ownerId,
         sessionId: randomUUID(),
         role: 'OWNER',
+        customerId: null,
         shopTimezone: 'Asia/Bangkok',
       },
       id,

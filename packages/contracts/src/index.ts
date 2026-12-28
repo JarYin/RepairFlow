@@ -5,6 +5,7 @@ export { healthResponseSchema, type HealthResponse } from './health.js';
 export * from './inventory.js';
 export * from './notifications.js';
 export * from './payments.js';
+export * from './portal.js';
 export * from './quotations.js';
 export * from './users.js';
 export * from './work-order-parts.js';

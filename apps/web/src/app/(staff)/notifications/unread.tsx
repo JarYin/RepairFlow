@@ -39,10 +39,14 @@ export function UnreadProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function NotificationsLink() {
+export function NotificationsLink({
+  href = "/notifications",
+}: {
+  href?: string;
+}) {
   const { count } = useUnread();
   return (
-    <Link href="/notifications">
+    <Link href={href}>
       Notifications
       {count > 0 && (
         <>

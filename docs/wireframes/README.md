@@ -131,7 +131,7 @@ Workflow จาก RECEIVED ถึง DELIVERED ตาม AC-36:
 | AC-24 | [รายละเอียด](work-order-detail.md) | บันทึก Repair Damage พร้อมเหตุผล และขอชิ้นทดแทน | ใช้งาน | |
 | AC-25 | [รายละเอียด](work-order-detail.md), [คลัง](inventory.md) | บันทึก DOA ในงาน และส่งเคลมด้วย `VENDOR_SEND` | ใช้งาน | |
 | AC-26 | [รายละเอียด](work-order-detail.md), [Portal](customer-portal.md) | ส่ง Quotation เพิ่มเติมระหว่าง IN_PROGRESS และ Customer ตอบ | ใช้งาน | |
-| AC-27 | [รายละเอียด](work-order-detail.md), [Portal](customer-portal.md) | ปุ่ม COMPLETED และการแจ้ง Customer ตามชนิดบัญชี | ใช้งาน | Q6 |
+| AC-27 | [รายละเอียด](work-order-detail.md), [Portal](customer-portal.md) | ปุ่ม COMPLETED และการแจ้ง Customer ตามชนิดบัญชี | ใช้งาน | |
 | AC-28 | [รายละเอียด](work-order-detail.md), [รายการ](work-order-list.md) | ฟอร์มบันทึกช่องทางและผู้ติดต่อ และตัวกรองงานที่มี Customer Contact Task ค้าง | ใช้งาน | |
 | AC-29 | [รายละเอียด](work-order-detail.md) | ฟอร์ม Payment ยอด วิธีชำระ และผู้รับเงิน | ใช้งาน | |
 | AC-30 | [รายละเอียด](work-order-detail.md) | แสดง Outstanding Balance | ใช้งาน | |
@@ -146,11 +146,7 @@ Dashboard รองรับเฉพาะกฎร่วม AC-03 และ AC
 
 ## คำถามเปิดที่แต่ละหน้าทำเครื่องหมายไว้
 
-| คำถาม | AC | หน้าที่ทำเครื่องหมาย |
-|---|---|---|
-| Q6 | AC-27 | รายละเอียด, Portal |
-
-เมื่อคำถามใดมีคำตอบ ให้แก้เครื่องหมายในหน้าที่ระบุ และลบแถวออกจากตารางนี้
+ไม่มีคำถามเปิดเหลืออยู่ คำถามเรื่อง Customer ที่มี User ปิดแล้วเมื่อ 16 ธ.ค. 2569 (ได้ Notification อย่างเดียว) ถ้ามีคำถามใหม่ ให้ทำเครื่องหมายในหน้าที่เกี่ยวและเพิ่มตารางคำถาม AC และหน้าที่ทำเครื่องหมายไว้ที่นี่
 
 ## สิ่งที่พบระหว่างทำ wireframe
 
@@ -158,10 +154,8 @@ Dashboard รองรับเฉพาะกฎร่วม AC-03 และ AC
 
 | เรื่อง | ปัญหา | กระทบ | หน้า |
 |---|---|---|---|
-| สิทธิ์ของ Customer Contact Task | ตารางสิทธิ์ไม่มีแถวนี้ มีเพียง User Story 22 ที่เขียนว่าพนักงาน จึงไม่รู้ว่ารวม Technician หรือไม่ | AC-28 | รายละเอียด |
 | สิทธิ์แนบรูปหลังเปิดงาน | ตารางสิทธิ์ไม่มีแถวนี้ และ User Story 2 พูดถึงเฉพาะ Receptionist | AC-08 | รายละเอียด |
 | ผู้สั่ง `RESERVE` ของชิ้นทดแทน | AC-24 ให้ใช้ `RESERVE` ตามปกติ แต่ตาราง Movement ระบุ `RESERVE` เฉพาะตอนเกิด Approval | AC-24 | รายละเอียด |
-| ลิงก์เชิญ Customer ของ Owner | เอกสารระบุเฉพาะ Receptionist แม้ Owner จะมีสิทธิ์งานหน้าร้านอื่นทั้งหมด | AC-13 | รายละเอียด |
 | คิวและประวัติของบทบาทอื่น | ตารางสิทธิ์ให้ Receptionist และ Technician "ดูยอด Part" แต่ไม่ได้ระบุว่ารวมคิว Part Request และ Stock Movement หรือไม่ | AC-19, AC-22 | คลัง |
 | Promised Date บังคับหรือไม่ | AC-07 บอกว่าเก็บ แต่ไม่ได้บอกว่าต้องกรอก ขณะที่งานเกินกำหนดคำนวณจากค่านี้ | AC-07 | เปิดงาน |
 | การส่งต่อหลังตรวจเสร็จ | Technician ส่ง Quotation ไม่ได้ แต่ไม่มีกลไกบอก Receptionist ว่าตรวจเสร็จแล้ว และไม่ได้ระบุว่าใครกรอกรายการ Part ใน Quotation | AC-10, AC-11 | รายละเอียด |

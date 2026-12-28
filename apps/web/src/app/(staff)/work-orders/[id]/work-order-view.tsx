@@ -2,6 +2,7 @@
 
 import {
   MAX_IMAGES_PER_WORK_ORDER,
+  type InvitedUser,
   type Technician,
   type WorkOrderDetail,
   type WorkOrderStatus,
@@ -22,7 +23,26 @@ import { api, errorMessage } from "@/lib/api";
 import { compressImage } from "@/lib/compress-image";
 import { date, dateTime, STATUS_LABELS } from "@/lib/labels";
 import { useLoad } from "@/lib/use-load";
+import { PartsInWork } from "./parts-in-work";
+import { ContactSection } from "./contact-section";
+import { PaymentSection } from "./payment-section";
+import { useMe } from "../../staff-shell";
 import { Photo } from "./photo";
+import { QuotationSection } from "./quotation-section";
+
+const INVITE_BUTTON = {
+  NONE: "เชิญ Customer",
+  INVITED: "ออกลิงก์ใหม่",
+  ACTIVE: "ออกลิงก์ reset รหัสผ่าน",
+  DISABLED: "เชิญ Customer",
+};
+
+const CUSTOMER_USER = {
+  NONE: "ยังไม่มี User",
+  INVITED: "มี User รอรับคำเชิญ",
+  ACTIVE: "มี User แล้ว",
+  DISABLED: "User ถูกปิด",
+};
 
 export function WorkOrderView({
   id,
@@ -32,7 +52,9 @@ export function WorkOrderView({
   failedPhotos: number;
 }) {
   const path = `/api/work-orders/${id}`;
+  const { shop } = useMe();
   const { data: order, error, setData } = useLoad<WorkOrderDetail>(path);
+  const [link, setLink] = useState<{ url: string; ends: string }>();
   const technicians = useLoad<Technician[]>("/api/users/technicians");
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -57,6 +79,30 @@ export function WorkOrderView({
     setBusy(false);
   }
 
+  async function inviteCustomer() {
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      const issued = await api<InvitedUser>(
+        "POST",
+        `/api/customers/${order!.customer.id}/access-link`,
+      );
+      setLink({
+        // After the #, which browsers never send, so the token stays out of server logs.
+        url: `${window.location.origin}/s/${shop.slug}/access#${issued.link.token}`,
+        ends: dateTime(issued.link.expiresAt),
+      });
+      // The Work Order now says the Customer has a User.
+      setData({
+        ...order!,
+        customerUser: { status: issued.user.status },
+      });
+    } catch (failure) {
+      setProblem(errorMessage(failure));
+    }
+    setBusy(false);
+  }
+
   const changeStatus = (to: WorkOrderStatus, reason?: string) =>
     act(() => api("POST", `${path}/status`, { to, reason }));
 
@@ -74,7 +120,10 @@ export function WorkOrderView({
     void act(() => api("PUT", `${path}/repair-notes`, { repairNotes }));
   }
 
-  const forward = order.allowed.statuses.filter((to) => to !== "CANCELLED");
+  // Cancelling has its own form, and returning the device is in the Payment section.
+  const forward = order.allowed.statuses.filter(
+    (to) => to !== "CANCELLED" && to !== "DELIVERED",
+  );
   const { device, customer, technician } = order;
 
   return (
@@ -103,11 +152,41 @@ export function WorkOrderView({
       )}
       <ErrorNote>{problem}</ErrorNote>
 
+      {link && (
+        <Card title={`ลิงก์ของ ${customer.name}`}>
+          <p className="text-sm">
+            ส่งลิงก์นี้ให้ Customer เอง ใช้ได้ครั้งเดียว หมดอายุ {link.ends}{" "}
+            และจะไม่แสดงอีก ออกลิงก์ใหม่แล้วลิงก์เดิมใช้ไม่ได้ ชื่อผู้ใช้ของ
+            Customer คือเบอร์โทรที่ให้ร้านไว้
+          </p>
+          <Input
+            aria-label="ลิงก์"
+            readOnly
+            value={link.url}
+            onFocus={(event) => event.target.select()}
+          />
+        </Card>
+      )}
+
       <Card title="ข้อมูลงาน">
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[8rem_1fr]">
           <dt className="text-neutral-500">Customer</dt>
-          <dd>
-            {customer.name} {customer.phone}
+          <dd className="flex flex-wrap items-center gap-2">
+            <span>
+              {customer.name} {customer.phone}
+            </span>
+            <span className="text-neutral-500">
+              ({CUSTOMER_USER[order.customerUser?.status ?? "NONE"]})
+            </span>
+            {order.allowed.inviteCustomer && (
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void inviteCustomer()}
+              >
+                {INVITE_BUTTON[order.customerUser?.status ?? "NONE"]}
+              </Button>
+            )}
           </dd>
           <dt className="text-neutral-500">Device</dt>
           <dd>
@@ -157,7 +236,9 @@ export function WorkOrderView({
         </dl>
       </Card>
 
-      {(order.allowed.statuses.length > 0 || order.waitingForParts) && (
+      {(forward.length > 0 ||
+        order.allowed.statuses.includes("CANCELLED") ||
+        order.waitingForParts) && (
         <Card title="เปลี่ยนสถานะ">
           {order.waitingForParts && (
             <p className="text-sm text-neutral-500">
@@ -188,6 +269,8 @@ export function WorkOrderView({
         </Card>
       )}
 
+      <QuotationSection order={order} path={path} onOrderChange={setData} />
+
       <Card title="ผลการซ่อม">
         {order.allowed.editRepairNotes ? (
           <form onSubmit={saveNotes} className="space-y-2">
@@ -207,6 +290,8 @@ export function WorkOrderView({
           </p>
         )}
       </Card>
+
+      <PartsInWork order={order} />
 
       <Card title={`รูปภาพ ${order.images.length}/${MAX_IMAGES_PER_WORK_ORDER}`}>
         <div className="flex flex-wrap gap-2">
@@ -237,6 +322,9 @@ export function WorkOrderView({
             </Field>
           )}
       </Card>
+
+      <ContactSection order={order} path={path} />
+      <PaymentSection order={order} path={path} onOrderChange={setData} />
 
       <Card title="Status History">
         <ul aria-label="Status History" className="space-y-1 text-sm">

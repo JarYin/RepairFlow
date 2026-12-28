@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   MAX_SATANG,
   type DecisionChannel,
+  type PortalQuotation,
   type Quotation,
   type QuotationDecision,
   type QuotationItemRequest,
@@ -33,8 +34,10 @@ import {
   type WorkOrderRecord,
 } from '../work-orders/work-orders.service.js';
 import {
+  canAnswerOwn,
   canRecordAnswer,
   canSendQuotation,
+  canViewOwnQuotations,
   canViewQuotations,
 } from './quotations.policy.js';
 import { approvals, quotationItems, quotations } from './quotations.tables.js';
@@ -78,6 +81,59 @@ export class QuotationsService {
     forbidUnless(canViewQuotations(actor));
     const order = await this.workOrders.find(workOrderId);
     return this.ofWorkOrder(actor, order);
+  }
+
+  /** The Customer's own Quotations of their own Work Order, newest first. */
+  async listOwn(actor: Actor, workOrderId: string): Promise<PortalQuotation[]> {
+    forbidUnless(canViewOwnQuotations(actor));
+    const order = await this.workOrders.findOwn(actor, workOrderId);
+    return this.portalView(order, await this.ofWorkOrder(actor, order));
+  }
+
+  /**
+   * Built field by field from what the Customer may read: not who on the staff recorded
+   * an answer, nor the Part ids. A DRAFT is not theirs to see.
+   */
+  private portalView(
+    order: WorkOrderRecord,
+    sent: Quotation[],
+  ): PortalQuotation[] {
+    return sent
+      .filter((one) => one.status !== 'DRAFT')
+      .map((one) => ({
+        id: one.id,
+        status: one.status,
+        totalSatang: one.totalSatang,
+        sentAt: one.sentAt,
+        expiresOn: one.expiresOn,
+        expired: one.expired,
+        // The same test the answer makes, so the buttons show when they can work.
+        canAnswer:
+          one.status === 'SENT' &&
+          !one.expired &&
+          order.status === 'WAITING_FOR_APPROVAL',
+        items: one.items.map((item) => ({
+          kind: item.kind,
+          description: item.description,
+          quantity: item.quantity,
+          unitPriceSatang: item.unitPriceSatang,
+        })),
+        decision: one.decision && {
+          channel: one.decision.channel,
+          decidedAt: one.decision.decidedAt,
+        },
+      }));
+  }
+
+  /**
+   * `order` was read before the answer moved the Work Order, so `canAnswer` is worked
+   * out from the Work Order as it is now. The caller has checked that it is theirs.
+   */
+  private async portalViewAfterAnswer(
+    order: WorkOrderRecord,
+    sent: Quotation[],
+  ): Promise<PortalQuotation[]> {
+    return this.portalView(await this.workOrders.find(order.id), sent);
   }
 
   async send(
@@ -180,50 +236,104 @@ export class QuotationsService {
       },
       async () => {
         const order = await this.workOrders.find(workOrderId, { lock: true });
-        const id = await this.writeAnswer(order, quotationId, {
-          status: 'APPROVED',
-        });
-        const lines = await this.database.tx
-          .select()
-          .from(quotationItems)
-          .where(
-            and(
-              eq(quotationItems.quotationId, id),
-              eq(quotationItems.kind, 'PART'),
-            ),
-          )
-          .orderBy(asc(quotationItems.partId), asc(quotationItems.id));
-        const { short } = await this.inventory.reserve(
-          actor.userId,
-          order.id,
-          lines.map((line) => ({
-            partId: line.partId!,
-            quantity: line.quantity,
-            quotationItemId: line.id,
-          })),
-        );
-        await this.database.tx.insert(approvals).values({
-          shopId: this.database.shopId,
-          quotationId: id,
-          decidedByCustomerId: (await this.customerOf(order)).id,
-          channel,
-          recordedByUserId: recorderOf(actor, channel),
-        });
-        await this.workOrders.moveByQuotation(
+        return this.approveOf(
           actor,
           order,
-          short ? 'WAITING_FOR_PARTS' : 'IN_PROGRESS',
-        );
-        await this.recordAndNotify(actor, order, id, {
-          outcome: 'approved',
+          quotationId,
           channel,
-          message: short
-            ? 'Customer อนุมัติ Quotation แล้ว รออะไหล่'
-            : 'Customer อนุมัติ Quotation แล้ว เริ่มซ่อมได้',
-        });
-        return this.ofWorkOrder(actor, order);
+          (await this.customerOf(order)).id,
+        );
       },
     );
+  }
+
+  /**
+   * The Customer's own Approval, through the Portal: the same steps as the staff's, by
+   * their own id and with no one recording it for them (AC-13).
+   */
+  async approveOwn(
+    actor: Actor,
+    workOrderId: string,
+    quotationId: string,
+    idempotencyKey: string,
+  ): Promise<PortalQuotation[]> {
+    forbidUnless(canAnswerOwn(actor));
+    return this.idempotency.run(
+      {
+        operation: 'APPROVAL',
+        key: idempotencyKey,
+        actorUserId: actor.userId,
+        input: { workOrderId, quotationId, channel: 'PORTAL' },
+        responseStatus: 201,
+      },
+      async () => {
+        const order = await this.workOrders.findOwn(actor, workOrderId, {
+          lock: true,
+        });
+        return this.portalViewAfterAnswer(
+          order,
+          await this.approveOf(
+            actor,
+            order,
+            quotationId,
+            'PORTAL',
+            actor.customerId!,
+          ),
+        );
+      },
+    );
+  }
+
+  /** `order` is locked by the caller, who has checked the right to answer for it. */
+  private async approveOf(
+    actor: Actor,
+    order: WorkOrderRecord,
+    quotationId: string,
+    channel: DecisionChannel,
+    decidedByCustomerId: string,
+  ): Promise<Quotation[]> {
+    const id = await this.writeAnswer(order, quotationId, {
+      status: 'APPROVED',
+    });
+    const lines = await this.database.tx
+      .select()
+      .from(quotationItems)
+      .where(
+        and(
+          eq(quotationItems.quotationId, id),
+          eq(quotationItems.kind, 'PART'),
+        ),
+      )
+      .orderBy(asc(quotationItems.partId), asc(quotationItems.id));
+    const { short } = await this.inventory.reserve(
+      actor.userId,
+      order.id,
+      lines.map((line) => ({
+        partId: line.partId!,
+        quantity: line.quantity,
+        quotationItemId: line.id,
+      })),
+    );
+    await this.database.tx.insert(approvals).values({
+      shopId: this.database.shopId,
+      quotationId: id,
+      decidedByCustomerId,
+      channel,
+      recordedByUserId: recorderOf(actor, channel),
+    });
+    await this.workOrders.moveByQuotation(
+      actor,
+      order,
+      short ? 'WAITING_FOR_PARTS' : 'IN_PROGRESS',
+    );
+    await this.recordAndNotify(actor, order, id, {
+      outcome: 'approved',
+      channel,
+      message: short
+        ? 'Customer อนุมัติ Quotation แล้ว รออะไหล่'
+        : 'Customer อนุมัติ Quotation แล้ว เริ่มซ่อมได้',
+    });
+    return this.ofWorkOrder(actor, order);
   }
 
   /**
@@ -238,6 +348,31 @@ export class QuotationsService {
   ): Promise<Quotation[]> {
     forbidUnless(canRecordAnswer(actor));
     const order = await this.workOrders.find(workOrderId, { lock: true });
+    return this.rejectOf(actor, order, quotationId, channel);
+  }
+
+  /** The Customer's own rejection, through the Portal. */
+  async rejectOwn(
+    actor: Actor,
+    workOrderId: string,
+    quotationId: string,
+  ): Promise<PortalQuotation[]> {
+    forbidUnless(canAnswerOwn(actor));
+    const order = await this.workOrders.findOwn(actor, workOrderId, {
+      lock: true,
+    });
+    return this.portalViewAfterAnswer(
+      order,
+      await this.rejectOf(actor, order, quotationId, 'PORTAL'),
+    );
+  }
+
+  private async rejectOf(
+    actor: Actor,
+    order: WorkOrderRecord,
+    quotationId: string,
+    channel: DecisionChannel,
+  ): Promise<Quotation[]> {
     const id = await this.writeAnswer(order, quotationId, {
       status: 'REJECTED',
       rejectedAt: sql`now()`,

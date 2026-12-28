@@ -30,6 +30,10 @@ _Avoid_: Engineer, repairer
 เจ้าของอุปกรณ์ในทะเบียนของ Shop ซึ่งอาจมีหรือไม่มี User ก็ได้
 _Avoid_: Client, user (เมื่อหมายถึงลูกค้า)
 
+**Customer Portal** (เรียกสั้น ๆ ว่า **Portal**):
+หน้าเว็บที่ Customer ซึ่งมี User ใช้ดู Work Order, Status History และ Quotation ของตนเอง และตอบ Quotation เองได้ (ช่องทาง Portal ของ Approval) โดยเห็นเฉพาะของตนและไม่เห็น Payment หรือ Outstanding Balance ส่วน Customer ที่ไม่มี User เข้าไม่ได้ และตอบนอกระบบให้พนักงานบันทึกแทน
+_Avoid_: Customer app, client area, self-service
+
 **Platform Admin**:
 ผู้ดูแลธุรกิจของ RepairFlow ที่ดูและระงับ Shop ได้ แต่ไม่ใช่ User ของ Shop ใดและอ่านข้อมูลงานซ่อมไม่ได้
 _Avoid_: Super admin, system admin
@@ -169,7 +173,7 @@ _Avoid_: Expired, banned, disabled
 _Avoid_: Alert, message, email
 
 **Customer Contact Task**:
-รายการที่บอกพนักงานว่าต้องติดต่อ Customer ที่ไม่มี User หรือยังไม่รับทราบเหตุการณ์สำคัญ พร้อมบันทึกช่องทางและผู้ติดต่อ
+รายการที่บอกพนักงานว่าต้องติดต่อ Customer ที่ไม่มี User ที่ใช้งานได้ (ไม่มี User หรือ User ยังเป็น `INVITED` หรือ `DISABLED`) เมื่อ Work Order เป็น COMPLETED พร้อมบันทึกช่องทางและผู้ติดต่อ Customer ที่มี User ที่ `ACTIVE` ได้ Notification แทน ไม่เกิด Task
 _Avoid_: Reminder, follow-up
 
 **Audit Log**:

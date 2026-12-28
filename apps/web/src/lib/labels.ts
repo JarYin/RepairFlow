@@ -1,4 +1,6 @@
 import type {
+  DecisionChannel,
+  QuotationStatus,
   StockBucket,
   UserRole,
   WorkOrderStatus,
@@ -21,6 +23,24 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   TECHNICIAN: "Technician",
   CUSTOMER: "Customer",
 };
+
+export const QUOTATION_STATUS_TEXT: Record<QuotationStatus, string> = {
+  DRAFT: "ร่าง",
+  SENT: "รอคำตอบ",
+  APPROVED: "อนุมัติแล้ว",
+  REJECTED: "ปฏิเสธแล้ว",
+  SUPERSEDED: "ถูกแทนแล้ว",
+};
+
+export const CHANNEL_TEXT: Record<DecisionChannel, string> = {
+  PORTAL: "Portal",
+  PHONE: "โทรศัพท์",
+  WALK_IN: "มาที่ร้าน",
+  OTHER: "อื่น ๆ",
+};
+
+// The channels a person at the Shop can name: the Portal is the Customer's own.
+export const SHOP_CHANNELS = ["PHONE", "WALK_IN", "OTHER"] as const;
 
 export const BUCKET_LABELS: Record<StockBucket, string> = {
   AVAILABLE: "Available",

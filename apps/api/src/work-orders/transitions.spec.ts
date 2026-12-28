@@ -40,6 +40,7 @@ const actor = (role: Actor['role']): Actor => ({
   userId: 'me',
   sessionId: 's',
   role,
+  customerId: null,
   shopTimezone: 'Asia/Bangkok',
 });
 
