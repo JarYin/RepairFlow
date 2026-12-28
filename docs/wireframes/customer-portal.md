@@ -49,7 +49,7 @@ Customer ที่มี User ใช้ติดตามงานและต�
 ```text
 |  [Notifications 1]
 |     WO-1042 is COMPLETED. Please come to pick up your device.
-|     AC-27 (Q6): Notification อย่างเดียว ไม่มี Customer Contact Task และไม่ต้องบันทึกการรับทราบ
+|     AC-27: Notification อย่างเดียว ไม่มี Customer Contact Task และไม่ต้องบันทึกการรับทราบ
 ```
 
 - แสดง Technician ในงาน เพราะ AC-09 กำหนดว่าทุกคนที่เห็น Work Order เห็นว่าใครรับผิดชอบ

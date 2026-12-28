@@ -49,7 +49,7 @@
 |     Customer has an ACTIVE User -> Notification sent 2026-11-15 10:20, no Task
 |     Otherwise (no User, INVITED or DISABLED) -> Customer Contact Task: OPEN
 |        Channel * [Phone v]  Contacted by: Somsri  [Save]{O R}
-|     AC-27 (Q6): Customer ที่มี User ได้ Notification อย่างเดียว ไม่เกิด Task แม้ยังไม่ได้เปิดอ่าน
+|     AC-27: Customer ที่มี User ได้ Notification อย่างเดียว ไม่เกิด Task แม้ยังไม่ได้เปิดอ่าน
 |
 |  F. Payment
 |     Approved Quotation total      2,500.00
