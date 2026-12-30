@@ -34,6 +34,7 @@ Environment variable ของ Vercel เป็นของโปรเจกต
 | ชื่อ | ค่า | ถ้าไม่ตั้ง |
 |---|---|---|
 | `DATABASE_URL` | pooler ของ Neon ด้วย `app_tenant` เท่านั้น ดู[ฐานข้อมูลบน Neon](#ฐานข้อมูลบน-neon) | API ไม่สตาร์ต ถ้าใส่ role ที่มี `BYPASSRLS` เช่น `neondb_owner` API จะปฏิเสธการทำงานกับข้อมูลร้านทุกคำขอ |
+| `PLATFORM_DATABASE_URL` | pooler ของ Neon ด้วย `app_platform` เท่านั้น ดู[ฐานข้อมูลบน Neon](#ฐานข้อมูลบน-neon) | ส่วนของร้านทำงานปกติ ส่วน route ของ Platform Admin (ตั๋ว 07 ของ Sprint 5 ยังไม่ได้สร้าง) จะตอบ 503 |
 | `JWT_SECRET` | สุ่มอย่างน้อย 32 ตัว เช่น `openssl rand -base64 48` | API ไม่สตาร์ต |
 | `WEB_ORIGIN` | โดเมน production เช่น `https://<project>.vercel.app` | API ไม่สตาร์ต ถ้าผิด คำขอที่แก้ข้อมูลถูกปฏิเสธด้วย `BAD_ORIGIN` |
 | `BLOB_STORE_ID` หรือ `BLOB_READ_WRITE_TOKEN` | Blob store แบบ private ที่ผูกกับโปรเจกต์ (Vercel ใส่ `BLOB_STORE_ID` ให้เองตอนผูก) | อัปโหลดรูปไม่ได้ ส่วนอื่นทำงานปกติ |
@@ -66,12 +67,13 @@ SMOKE_BASE_URL=https://<web>.vercel.app pnpm test:smoke
 
 ขั้น `Migrate the database` ของ workflow รันก่อน deploy ทุกครั้ง ผ่านสคริปต์ [`migrate-production.mjs`](apps/api/scripts/migrate-production.mjs) ถ้า migration ล้มเหลว ขั้นถัดไปจะไม่รัน production จึงยังเป็นโค้ดเวอร์ชันเดิม สคริปต์ปฏิเสธ (ก่อนต่อฐานข้อมูล) เมื่อ `MIGRATION_DATABASE_URL` ว่าง ไม่ใช่ URL หรือชี้ไปที่ pooler และไม่เคยแสดง URL ในข้อความ เพราะ URL มีรหัสผ่าน
 
-ใช้ role สองตัวที่ทำหน้าที่ต่างกัน:
+ใช้ role สามตัวที่ทำหน้าที่ต่างกัน:
 
 | Role | ใช้ทำอะไร | Connection | เก็บไว้ที่ |
 |---|---|---|---|
 | Migration role | migrate ใน workflow เท่านั้น | แบบตรง (host ไม่มี `-pooler`) | Secret `MIGRATION_DATABASE_URL` ของ Environment `production` |
-| `app_tenant` | API ตอนทำงาน ต้องไม่มี `BYPASSRLS` | ผ่าน pooler (host มี `-pooler`) | ตัวแปร `DATABASE_URL` ของโปรเจกต์บน Vercel (Production เท่านั้น) |
+| `app_tenant` | API ของร้าน ต้องไม่มี `BYPASSRLS` | ผ่าน pooler (host มี `-pooler`) | ตัวแปร `DATABASE_URL` ของโปรเจกต์บน Vercel (Production เท่านั้น) |
+| `app_platform` | API ของ Platform Admin เข้าถึงได้เฉพาะตาราง platform, `shops` และตัวเลขรวม ([ADR-0009](docs/adr/0009-platform-admin-cannot-read-shop-data.md)) | ผ่าน pooler | ตัวแปร `PLATFORM_DATABASE_URL` ของโปรเจกต์บน Vercel (Production เท่านั้น) |
 
 ขั้นตอนตั้งค่าครั้งแรก (เจ้าของโปรเจกต์ทำเอง เพราะรหัสผ่านห้ามอยู่ใน repo):
 
@@ -81,6 +83,14 @@ SMOKE_BASE_URL=https://<web>.vercel.app pnpm test:smoke
 4. หลัง migration แรกผ่าน ตั้งรหัสผ่านของ `app_tenant` ด้วย `ALTER ROLE app_tenant PASSWORD '...'` ใน SQL Editor แล้วนำ connection string แบบ **เปิด** Connection pooling ไปตั้งเป็น `DATABASE_URL` ในโปรเจกต์บน Vercel
 
 ยังไม่ได้ยืนยัน: Migration role ที่สร้างจาก Console สร้าง role ใหม่ (`CREATE ROLE`) และตั้งรหัสผ่านให้ `app_tenant` ได้หรือไม่ ถ้าไม่ได้ ต้องเลือก role อื่นของ Neon ที่ทำได้
+
+ตั้งค่า `app_platform` (ทำหลัง migration `platform_schema_and_role` ขึ้น production):
+
+1. **ห้ามสร้าง `app_platform` ใน Console** ด้วยเหตุผลเดียวกับ `app_tenant` migration สร้างให้เองแบบไม่มีรหัสผ่าน และจะล้มเหลวถ้ามี role นี้อยู่แล้วและมี `BYPASSRLS` หรือเป็น superuser
+2. ใน SQL Editor ของ Neon เลือก Migration role (ผู้สร้าง `app_platform`) แล้วรัน `ALTER ROLE app_platform PASSWORD '...'` ด้วยรหัสผ่านสุ่มที่ไม่ซ้ำกับ role อื่น เช่นผลของ `openssl rand -hex 32`
+3. นำ connection string ของ `app_platform` แบบ **เปิด** Connection pooling ไปตั้งเป็น `PLATFORM_DATABASE_URL` ใน Settings → Environment Variables ของโปรเจกต์บน Vercel เฉพาะ Production ค่านี้มีผลเมื่อ deploy ครั้งถัดไป
+4. ตรวจว่า view นับครบทุกร้าน โดยรันใน SQL Editor ด้วย Migration role: `SELECT sum(user_count), sum(work_order_count) FROM platform_usage_stats;` ต้องเท่ากับ `SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM work_orders);` view นับข้ามร้านได้เพราะเจ้าของ view คือ Migration role ที่มี `BYPASSRLS` ถ้าได้ 0 ทั้งที่มีข้อมูล แปลว่า role ที่ migrate ไม่มีสิทธิ์นี้
+5. สร้างบัญชี [Platform Admin](#สร้างบัญชี-platform-admin)
 
 ### กติกาของ migration
 
@@ -101,6 +111,26 @@ MIGRATION_DATABASE_URL=... node apps/api/scripts/recover-owner.mjs <shop-slug> <
 ```
 
 สคริปต์พิมพ์ path ของลิงก์ reset ที่ใช้ได้ครั้งเดียวภายใน 24 ชั่วโมง ต่อท้ายโดเมนของ Web แล้วส่งให้ Owner และบันทึก Audit Log ของร้านด้วย `user.recovered_by_operator` ต้องใช้ role ที่มี `BYPASSRLS`
+
+## สร้างบัญชี Platform Admin
+
+บัญชีสร้างผ่าน CLI เท่านั้น ([ADR-0009](docs/adr/0009-platform-admin-cannot-read-shop-data.md)) รันจากเครื่องของเจ้าของโปรเจกต์หลัง `pnpm install` โดย `MIGRATION_DATABASE_URL` เป็น connection แบบตรงของ Migration role:
+
+```bash
+MIGRATION_DATABASE_URL=... node apps/api/scripts/create-platform-admin.mjs <login-id>
+```
+
+PowerShell:
+
+```powershell
+$env:MIGRATION_DATABASE_URL = '...'
+node apps/api/scripts/create-platform-admin.mjs <login-id>
+Remove-Item Env:MIGRATION_DATABASE_URL
+```
+
+สคริปต์ถามรหัสผ่านสองครั้งโดยไม่แสดงตัวอักษร และไม่รับรหัสผ่านเป็น argument เพราะจะค้างใน shell history (กติกาเดียวกับ User ของร้าน: ชื่อ 3–64 ตัว ไม่สนตัวพิมพ์ใหญ่เล็ก รหัสผ่าน 10–128 ตัว) เก็บเฉพาะ hash และบันทึก Audit Log ฝั่ง platform ด้วย `platform_admin.created_by_operator` ยังไม่มีคำสั่งเปลี่ยนรหัสผ่านหรือลบบัญชี
+
+ถ้าตัวอักษรยังแสดงตอนพิมพ์รหัสผ่าน (พบได้ใน terminal บางตัว เช่น Git Bash แบบ mintty) ให้กด Ctrl+C แล้วรันใน PowerShell
 
 ## Rollback ด้วยมือ
 

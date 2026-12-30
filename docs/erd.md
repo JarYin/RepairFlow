@@ -153,7 +153,7 @@ erDiagram
     }
     platform_audit_logs {
         uuid id PK
-        uuid platform_admin_id FK
+        uuid platform_admin_id FK "null เมื่อทำผ่าน CLI"
         text action
         uuid target_shop_id "ไม่เป็น FK เพื่อให้อยู่หลังลบร้าน"
         jsonb details

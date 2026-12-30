@@ -1,7 +1,18 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
 
 // The script the deploy workflow runs before it deploys anything. These tests run
@@ -32,17 +43,21 @@ const FIRST_MIGRATION_TABLE = (() => {
   return match[1];
 })();
 
+const journal = JSON.parse(
+  readFileSync(new URL('meta/_journal.json', migrationsDir), 'utf8'),
+) as { entries: { tag: string }[] };
+
 // How many migrations the deploy must record. Counted from the journal, so the test
 // does not name any table and does not depend on what a migration leaves behind.
-const MIGRATION_COUNT = (
-  JSON.parse(
-    readFileSync(new URL('meta/_journal.json', migrationsDir), 'utf8'),
-  ) as { entries: unknown[] }
-).entries.length;
+const MIGRATION_COUNT = journal.entries.length;
 
 // Not a superuser, like the Migration role on Neon. It owns the throwaway database
 // and may create roles, which the first migration needs for app_tenant.
 const MIGRATION_ROLE = 'repairflow_test_migrator';
+
+// The same, with the BYPASSRLS that the Migration role on Neon has. platform_usage_stats
+// counts across Shops only because its owner has it (docs/erd.md).
+const NEON_LIKE_ROLE = 'repairflow_test_neon_migrator';
 
 // Each test creates a database and starts Node to migrate it, which can outlast the
 // default timeouts on a loaded machine.
@@ -71,14 +86,15 @@ describe('the migrate step of the deploy pipeline', () => {
 
   beforeAll(async () => {
     await admin.connect();
-    const { rowCount } = await admin.query(
-      'SELECT 1 FROM pg_roles WHERE rolname = $1',
-      [MIGRATION_ROLE],
-    );
-    if (!rowCount) {
-      await admin.query(
-        `CREATE ROLE ${MIGRATION_ROLE} LOGIN NOSUPERUSER CREATEROLE`,
+    for (const [role, attributes] of [
+      [MIGRATION_ROLE, 'LOGIN NOSUPERUSER CREATEROLE'],
+      [NEON_LIKE_ROLE, 'LOGIN NOSUPERUSER CREATEROLE BYPASSRLS'],
+    ]) {
+      const { rowCount } = await admin.query(
+        'SELECT 1 FROM pg_roles WHERE rolname = $1',
+        [role],
       );
+      if (!rowCount) await admin.query(`CREATE ROLE ${role} ${attributes}`);
     }
   });
 
@@ -89,15 +105,15 @@ describe('the migrate step of the deploy pipeline', () => {
     await admin.end();
   });
 
-  const createDatabase = async () => {
+  const createDatabase = async (owner = MIGRATION_ROLE) => {
     const name = `migrate_test_${randomUUID().replaceAll('-', '')}`;
-    await admin.query(`CREATE DATABASE ${name} OWNER ${MIGRATION_ROLE}`);
+    await admin.query(`CREATE DATABASE ${name} OWNER ${owner}`);
     databases.push(name);
     return name;
   };
 
-  const urlFor = (database: string) =>
-    `postgres://${MIGRATION_ROLE}@127.0.0.1:5432/${database}`;
+  const urlFor = (database: string, role = MIGRATION_ROLE) =>
+    `postgres://${role}@127.0.0.1:5432/${database}`;
 
   const inDatabase = async <T>(
     database: string,
@@ -134,6 +150,74 @@ describe('the migrate step of the deploy pipeline', () => {
       `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'app_tenant'`,
     );
     expect(rows).toEqual([{ rolsuper: false, rolbypassrls: false }]);
+  });
+
+  // Applies the migrations that came before `tag`, which is the schema production has
+  // when the deploy of that migration starts.
+  const migrateUpTo = async (url: string, tag: string) => {
+    const folder = mkdtempSync(join(tmpdir(), 'repairflow-migrations-'));
+    const client = new Client({ connectionString: url });
+    try {
+      cpSync(fileURLToPath(migrationsDir), folder, { recursive: true });
+      const end = journal.entries.findIndex((entry) => entry.tag.endsWith(tag));
+      expect(end).toBeGreaterThan(0);
+      writeFileSync(
+        join(folder, 'meta', '_journal.json'),
+        JSON.stringify({ ...journal, entries: journal.entries.slice(0, end) }),
+      );
+      await client.connect();
+      await migrate(drizzle({ client }), { migrationsFolder: folder });
+    } finally {
+      await client.end();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  };
+
+  it('adds the platform schema to a database that already holds Shops', async () => {
+    const database = await createDatabase(NEON_LIKE_ROLE);
+    const url = urlFor(database, NEON_LIKE_ROLE);
+    await migrateUpTo(url, 'platform_schema_and_role');
+    const shopId = randomUUID();
+    await inDatabase(database, (client) =>
+      client.query(`
+        INSERT INTO shops (id, slug, name) VALUES ('${shopId}', 'old-shop', 'Old');
+        INSERT INTO users (shop_id, id, role, login_id, display_name, status)
+          VALUES ('${shopId}', '${shopId}', 'OWNER', 'owner', 'O', 'ACTIVE');
+        INSERT INTO customers (shop_id, id, name)
+          VALUES ('${shopId}', '${shopId}', 'C');
+        INSERT INTO devices (shop_id, id, customer_id, model)
+          VALUES ('${shopId}', '${shopId}', '${shopId}', 'D');
+        INSERT INTO work_orders (shop_id, number, device_id,
+            problem_description, created_by_user_id)
+          VALUES ('${shopId}', 1, '${shopId}', 'p', '${shopId}'),
+                 ('${shopId}', 2, '${shopId}', 'p', '${shopId}');
+      `),
+    );
+
+    const { code, output } = await runScript({ MIGRATION_DATABASE_URL: url });
+
+    expect({ code, output }).toMatchObject({ code: 0 });
+    expect(await appliedMigrations(database)).toBe(MIGRATION_COUNT);
+    const platform = new Client({
+      connectionString: urlFor(database, 'app_platform'),
+    });
+    await platform.connect();
+    try {
+      const { rows } = await platform.query(
+        `SELECT s.slug, s.suspended_at, u.user_count, u.work_order_count
+           FROM shops s JOIN platform_usage_stats u ON u.shop_id = s.id`,
+      );
+      expect(rows).toEqual([
+        {
+          slug: 'old-shop',
+          suspended_at: null,
+          user_count: 1,
+          work_order_count: 2,
+        },
+      ]);
+    } finally {
+      await platform.end();
+    }
   });
 
   it('succeeds when run again with nothing left to apply', async () => {
