@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Button, ErrorNote } from "@/components/ui";
-import { api, errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/api";
+import { logOut } from "@/lib/session";
 import { useLoad } from "@/lib/use-load";
 import {
   NotificationsLink,
@@ -34,13 +35,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
   }
   if (!me || isStaff) return <main className="p-4">กำลังโหลด…</main>;
 
-  async function logOut() {
-    await api("POST", "/api/auth/logout").catch(() => {});
-    // A full load, so nothing from this session stays in memory.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign(`/s/${me!.shop.slug}/login`);
-  }
-
   return (
     <UnreadProvider>
       <header className="flex flex-wrap items-center gap-4 border-b border-neutral-200 px-4 py-2 dark:border-neutral-800">
@@ -52,7 +46,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
         <span className="ml-auto text-sm text-neutral-500">
           {me.user.displayName}
         </span>
-        <Button variant="secondary" onClick={logOut}>
+        <Button
+          variant="secondary"
+          onClick={() => logOut(`/s/${me.shop.slug}/login`)}
+        >
           ออกจากระบบ
         </Button>
       </header>

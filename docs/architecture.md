@@ -107,7 +107,7 @@ flowchart TD
 
 - **การล็อกอิน:** พนักงานและ Customer ใช้ `/s/:shopSlug/login` ส่วน Platform Admin แยกหน้า
 - **Token:** access JWT อายุ 10 นาที และ refresh token ที่หมุนทุกครั้ง เก็บ hash ใน DB และเพิกถอนทั้งชุดเมื่อพบการใช้ซ้ำ
-- **Cookie:** httpOnly, Secure, `SameSite=Strict` โดย refresh token จำกัด path ที่ endpoint สำหรับ refresh
+- **Cookie:** httpOnly, Secure, `SameSite=Strict` โดย refresh token จำกัด path ที่ endpoint สำหรับ refresh ซึ่งรวม `POST /api/auth/refresh/revoke` ที่ใช้ออกจากระบบด้วย refresh token (พร้อมตรวจ CSRF token) สำหรับตอนที่ access token หมดอายุแล้วขอใหม่ไม่ได้เพราะร้านถูกระงับ
 - **การป้องกันอื่น:** ตรวจ `Origin`, CSRF token, CSP แบบเข้มงวดด้วย nonce (จึงปิด `cacheComponents` ของ Next.js เพราะใช้ร่วมกันไม่ได้), `scrypt` สำหรับรหัสผ่าน และจำกัดการล็อกอินผิดด้วยข้อมูลใน Postgres
 - **การเพิกถอน:** การตรวจกับ DB ทุก request ทำให้การระงับร้านและการเปลี่ยนบทบาทมีผลทันที
 - **ลิงก์เชิญและ reset:** ใช้ครั้งเดียว มีวันหมดอายุ และเก็บเฉพาะ hash Owner และ Receptionist ออกให้ Customer ได้ (ชื่อผู้ใช้คือเบอร์โทรของ Customer ตัดช่องว่าง ขีด และวงเล็บ ถ้าเบอร์ซ้ำกับ `login_id` ในร้านจะเชิญไม่ได้) และ Owner ออกให้พนักงานได้ ออกลิงก์ใหม่แล้วลิงก์เดิมใช้ไม่ได้ ลิงก์เชิญอายุ 72 ชั่วโมงและ reset อายุ 24 ชั่วโมง

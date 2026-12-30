@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui";
+import { api } from "@/lib/api";
 
 /** A photo that fails to load says so, and the rest of the page still works. */
 export function Photo({ src, label }: { src: string; label: string }) {
@@ -33,7 +34,12 @@ export function Photo({ src, label }: { src: string; label: string }) {
         src={src}
         alt={label}
         className="size-32 rounded-md object-cover"
-        onError={() => setFailed(true)}
+        onError={() => {
+          setFailed(true);
+          // An <img> cannot say why it failed. This goes to the suspended page if that
+          // is why, and renews an access token that has run out.
+          api("GET", "/api/auth/me").catch(() => {});
+        }}
       />
     </a>
   );

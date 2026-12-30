@@ -115,6 +115,7 @@ const ROUTES: [Method, string, Operation][] = [
   ['post', '/api/auth/signup', { summary: 'Sign up a Shop with its Owner', status: 201, body: signupRequestSchema, response: signupResponseSchema }],
   ['post', '/api/auth/login', { summary: 'Log in to a Shop', body: loginRequestSchema, response: meSchema }],
   ['post', '/api/auth/refresh', { summary: 'Rotate the refresh token', status: 204 }],
+  ['post', '/api/auth/refresh/revoke', { summary: 'End the session of the refresh token', status: 204 }],
   ['post', '/api/auth/logout', { summary: 'End the session', status: 204 }],
   ['get', '/api/auth/me', { summary: 'The signed-in User and Shop', response: meSchema }],
   ['post', '/api/auth/access-link', { summary: 'Set a password with an invite or reset link', body: useAccessLinkRequestSchema, response: meSchema }],

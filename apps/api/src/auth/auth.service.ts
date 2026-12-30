@@ -11,8 +11,8 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { Actor } from '../actor.js';
 import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { DatabaseService } from '../database/database.service.js';
-import { apiError } from '../errors.js';
-import { ShopsService } from '../shops/shops.service.js';
+import { apiError, badCsrf } from '../errors.js';
+import { ShopsService, type Shop } from '../shops/shops.service.js';
 import {
   hashPassword,
   randomToken,
@@ -45,8 +45,19 @@ const locked = () =>
   apiError(429, 'LOCKED', 'ลองผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่');
 const badLink = () =>
   apiError(400, 'LINK_INVALID', 'ลิงก์นี้ใช้แล้ว หมดอายุ หรือไม่ถูกต้อง');
-const suspended = () =>
-  apiError(403, 'SHOP_SUSPENDED', 'ร้านถูกระงับ ใช้งานไม่ได้');
+
+export function refuseSuspended(shop: Shop): void {
+  if (shop.suspended) {
+    throw apiError(403, 'SHOP_SUSPENDED', 'ร้านถูกระงับ ใช้งานไม่ได้');
+  }
+}
+
+/** The refresh cookie is `<shop id>.<secret>`, and only a hash of the secret is kept. */
+function readRefreshCookie(cookie: string | undefined) {
+  const [shopId, secret] = (cookie ?? '').split('.');
+  if (!UUID.test(shopId) || !secret) return null;
+  return { shopId, tokenHash: sha256(secret) };
+}
 
 @Injectable()
 export class AuthService {
@@ -201,7 +212,7 @@ export class AuthService {
   /** Must run in the Shop's transaction. A Suspended Shop gets no session. */
   private async startSession(user: UserRecord): Promise<SignedIn> {
     const shop = await this.shops.current();
-    if (shop.suspended) throw suspended();
+    refuseSuspended(shop);
 
     const expiresAt = new Date(Date.now() + SESSION_MS);
     const [session] = await this.database.tx
@@ -248,9 +259,9 @@ export class AuthService {
    * the whole session ends (ADR-0004). Null means the caller must log in again.
    */
   async refresh(cookie: string | undefined): Promise<SessionTokens | null> {
-    const [shopId, secret] = (cookie ?? '').split('.');
-    if (!UUID.test(shopId) || !secret) return null;
-    const tokenHash = sha256(secret);
+    const token = readRefreshCookie(cookie);
+    if (!token) return null;
+    const { shopId, tokenHash } = token;
 
     // The revocation must commit, so this returns null instead of throwing inside.
     return this.database.runInShopTransaction(shopId, async () => {
@@ -285,6 +296,8 @@ export class AuthService {
 
       const live = await this.liveSession(claimed.sessionId);
       if (!live) return null;
+      // A public route, so the interceptor has not checked the Shop.
+      refuseSuspended(live.shop);
       return {
         userId: live.user.id,
         shopId,
@@ -297,7 +310,32 @@ export class AuthService {
     });
   }
 
-  /** The session and its User, unless either has been ended. */
+  /**
+   * Ends the session a refresh token belongs to, whether or not the token has been
+   * used or has run out. A Suspended Shop gets no new access token, so this is how its
+   * Users log out once theirs has run out. Does nothing for a token nobody holds.
+   */
+  async revokeByRefreshToken(
+    cookie: string | undefined,
+    isCsrfTokenOf: (sessionId: string) => boolean,
+  ): Promise<void> {
+    const token = readRefreshCookie(cookie);
+    if (!token) return;
+    await this.database.runInShopTransaction(token.shopId, async () => {
+      const [found] = await this.database.tx
+        .select({ sessionId: refreshTokens.sessionId })
+        .from(refreshTokens)
+        .where(eq(refreshTokens.tokenHash, token.tokenHash));
+      if (!found) return;
+      if (!isCsrfTokenOf(found.sessionId)) throw badCsrf();
+      await this.revoke(found.sessionId);
+    });
+  }
+
+  /**
+   * The session and its User, unless either has been ended. Whether the Shop may be
+   * used is for the caller to check.
+   */
   private async liveSession(sessionId: string) {
     const [session] = await this.database.tx
       .select()
@@ -314,25 +352,31 @@ export class AuthService {
       return null;
     }
     const shop = await this.shops.current();
-    if (shop.suspended) throw suspended();
     return { user, shop, expiresAt: session.expiresAt };
   }
 
   /**
    * The check every signed-in request goes through. Role and status are read now, not
-   * taken from the token, so a change takes effect on the next request.
+   * taken from the token, so a change takes effect on the next request. The Shop comes
+   * back with the Actor for ShopTransactionInterceptor to judge.
    */
-  async actorFor({ userId, sessionId }: AccessClaims): Promise<Actor> {
+  async sessionFor({
+    userId,
+    sessionId,
+  }: AccessClaims): Promise<{ actor: Actor; shop: Shop }> {
     const live = await this.liveSession(sessionId);
     if (!live || live.user.id !== userId) {
       throw apiError(401, 'UNAUTHENTICATED', 'กรุณาเข้าสู่ระบบ');
     }
     return {
-      userId,
-      sessionId,
-      role: live.user.role,
-      customerId: live.user.customerId,
-      shopTimezone: live.shop.timezone,
+      actor: {
+        userId,
+        sessionId,
+        role: live.user.role,
+        customerId: live.user.customerId,
+        shopTimezone: live.shop.timezone,
+      },
+      shop: live.shop,
     };
   }
 

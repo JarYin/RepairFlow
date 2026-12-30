@@ -41,6 +41,12 @@ export interface PublicOptions {
 export const Public = (options: PublicOptions = {}) =>
   SetMetadata(PUBLIC_ROUTE, options);
 
+export const ALLOWED_WHEN_SUSPENDED = 'repairflow:allowed-when-suspended';
+
+/** What a User of a Suspended Shop may still do. Without this, a route refuses them. */
+export const AllowedWhenSuspended = () =>
+  SetMetadata(ALLOWED_WHEN_SUSPENDED, true);
+
 export function forbidUnless(allowed: boolean): void {
   if (!allowed) {
     throw new ForbiddenException({
