@@ -38,7 +38,7 @@ export function AccessForm({ shopSlug }: { shopSlug: string }) {
   return (
     <Narrow title="ตั้งรหัสผ่าน">
       <p className="text-sm text-neutral-500">ร้าน {shopSlug}</p>
-      <form className="space-y-3" onSubmit={submit}>
+      <form method="post" className="space-y-3" onSubmit={submit}>
         <Field label="รหัสผ่านใหม่" hint="อย่างน้อย 10 ตัวอักษร">
           <Input
             name="password"

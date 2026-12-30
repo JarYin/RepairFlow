@@ -31,7 +31,7 @@ export function RecoverForm({ shopSlug }: { shopSlug: string }) {
 
   return (
     <Narrow title="กู้บัญชี Owner">
-      <form className="space-y-3" onSubmit={submit}>
+      <form method="post" className="space-y-3" onSubmit={submit}>
         <Field label="ชื่อผู้ใช้">
           <Input name="loginId" autoCapitalize="none" required />
         </Field>
