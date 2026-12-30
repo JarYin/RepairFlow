@@ -4,8 +4,8 @@
 
 **Status:** needs-triage
 
-- [ ] pipeline deploy สำเร็จ และ smoke test ตรวจ route ของ Sprint 4 ผ่าน
-- [ ] บน URL จริง: เดิน Work Order จาก RECEIVED ถึง DELIVERED ครบทุกบทบาทตาม AC-36
+- [x] pipeline deploy สำเร็จ และ smoke test ตรวจ route ของ Sprint 4 ผ่าน
+- [x] บน URL จริง: เดิน Work Order จาก RECEIVED ถึง DELIVERED ครบทุกบทบาทตาม AC-36
 - [ ] บน URL จริง: Customer เปิดงานของคนอื่นไม่ได้ และอนุมัติซ้ำหรือใบหมดอายุไม่ได้
 - [ ] เจ้าของโปรเจกต์อ่านโค้ดของตั๋ว `ready-for-human` ทุกบรรทัดตาม[กติกาการใช้ AI](../../../docs/roadmap.md#การใช้-ai)
 - [x] Sprint Log `docs/sprints/sprint-04.md` จาก Comments ของตั๋ว (รวมจุดที่แก้สิ่งที่ AI เสนอ) และ Roadmap อัปเดต
@@ -35,3 +35,30 @@
 - อ่านโค้ดของตั๋ว `ready-for-human` ทุกบรรทัด คือตั๋ว 01, 02, 03, 04, 09 และ 10 (ตั๋ว 09 และ 10 ยังไม่ merge) แล้วจดวันที่อ่านกับสิ่งที่แก้ลงตั๋ว และเพิ่มใน Sprint Log
 - ตัดสินเรื่อง Next.js ที่แจ้ง advisory ตอน `pnpm build` ว่าจะอัปเกรดหรือไม่ และดูว่า Playwright เริ่ม API ไม่ขึ้นเกิดใน CI หรือไม่
 - ตรวจ Sprint Log ว่าตรงกับที่รู้ และแก้ส่วน "สิ่งที่ไม่เสร็จ" กับ Roadmap หลังตรวจบน production
+
+28 ธ.ค. 2569: PR #13 merge และ deploy สำเร็จ smoke test ผ่าน 21 ข้อ รวม route ของตั๋ว 05–12 ([ผล deploy](https://github.com/JarYin/RepairFlow/actions/runs/52328229059)) เจ้าของโปรเจกต์ยืนยันว่าอ่านโค้ดตั๋ว 09 และ 10 แล้ว ส่วนตั๋ว 01–04 ยังไม่มีบันทึก ยังเหลือเดิน AC-36 และตรวจการกันข้าม Customer บน URL จริง ภายใน 3 ม.ค. 2570 ไม่อย่างนั้นตัด billing ของ Sprint 5
+
+### เดิน AC-36 บน production (28–29 ธ.ค. 2569)
+
+**AC-36 ผ่าน** บน `https://repairflow-eta.vercel.app` (commit `fded595`) ร้านทดลอง `trial-ac36` งาน WO-1 ซึ่งยังค้างอยู่ใน production Claude กดหน้าจอในแผง Browser ส่วนรหัสผ่านทุกครั้งเจ้าของโปรเจกต์กรอกเอง
+
+| ขั้นตอน | บทบาทที่ทำ | ผล |
+|---|---|---|
+| เพิ่ม Part, `RECEIPT` 5 ชิ้น, เชิญพนักงาน | Owner | ได้ |
+| เปิดงาน มอบหมาย Technician | Receptionist | ได้ `RECEIVED` |
+| เริ่มตรวจ | Technician ที่รับมอบหมาย | ได้ `DIAGNOSING` |
+| ส่ง Quotation 3,300.00 บาท | Receptionist | ได้ `WAITING_FOR_APPROVAL` เอง |
+| อนุมัติใน Customer Portal | Customer | ได้ `IN_PROGRESS` และจอง Part 1 ชิ้น |
+| Issue Part แล้วทำซ่อมเสร็จ | Technician | ได้ `COMPLETED` |
+| รับ Payment 1,000.00 (เงินสด) และ 2,300.00 (โอน) | Receptionist | ยอด 2,300.01 ถูกปฏิเสธ และไม่มีปุ่มคืนเครื่องจนยอดค้างเป็น 0.00 |
+| คืนเครื่อง | Receptionist | ได้ `DELIVERED` ไม่เหลือปุ่มเปลี่ยนสถานะหรือรับเงิน |
+
+ตรวจการกันบน URL จริง:
+
+- **ข้าม Customer:** Customer คนแรกเปิด WO-2 ของคนที่สองได้ 404 ทั้งรายละเอียดและ Quotation เรียก `/api/work-orders` ได้ 403
+- **อนุมัติซ้ำ:** กดอนุมัติจากแท็บที่เปิดค้างไว้ได้ 409 "Quotation นี้ได้รับคำตอบไปแล้ว"
+- **ใบหมดอายุ: ยังไม่ได้ตรวจ** จึงยังไม่ติ๊กข้อที่สอง WO-2 มี Quotation v2 (600.00 บาท) ที่หมดอายุสิ้นวันที่ 29 ธ.ค. 2569 ตั้งแต่ 30 ธ.ค. ให้ลองอนุมัติ ลิงก์เชิญของ Customer คนที่สองหมดอายุราว 31 ธ.ค. ถ้าหมดแล้ว Owner หรือ Receptionist ออกใหม่ได้
+
+ที่ไม่ได้เดิน: หน้า Portal และ Notification ฝั่ง Customer หลังงานเสร็จ (หน้าของพนักงานแสดงว่าส่ง Notification แล้ว และไม่มี Task ให้ติดต่อ)
+
+ที่เจอระหว่างเดิน: หลัง Issue กล่อง "อะไหล่ของงานนี้" ในส่วน Quotation ยังแสดง Reserved 1 จนโหลดหน้าใหม่ ขณะที่ตาราง Parts ของงานแสดง Reserved 0 ข้อมูลที่เก็บถูกต้อง เป็นการแสดงผลค้าง ยังไม่ได้แก้

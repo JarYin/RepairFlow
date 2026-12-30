@@ -13,7 +13,7 @@
 - [x] ปุ่มแสดงเฉพาะ Owner และ Technician ที่รับมอบหมาย ในสถานะที่ API ยอมรับ
 - [x] error แสดงข้อความและข้อมูลเดิม ไม่มีผลสำเร็จบางส่วน
 - [x] E2E: Technician Issue สองรายการ แจ้งเสียพร้อมขอชิ้นทดแทน และคืนของที่เหลือ
-- [ ] merge และ deploy
+- [x] merge และ deploy
 
 ## Comments
 
@@ -27,3 +27,5 @@
 - ปุ่มและฟอร์มดูจากบทบาทและสถานะ (Owner หรือ Technician ที่รับมอบหมาย, Issue เมื่อ `IN_PROGRESS`, คืนและแจ้งเสียเมื่อ `IN_PROGRESS`, `WAITING_FOR_PARTS` หรือ `CANCELLED`) ไม่ได้ขยาย `allowed` ของ API ซึ่งตั๋วนี้เพิ่ม API ไม่ได้ ถ้าสิทธิ์ใน API เปลี่ยน ต้องแก้ทั้งสองที่ ช่องติ๊กชิ้นทดแทนไม่แสดงเมื่องาน `CANCELLED` เพราะ API ปฏิเสธ
 - ปุ่ม WAITING_FOR_PARTS → IN_PROGRESS มีอยู่แล้วในการ์ด "เปลี่ยนสถานะ" ของหน้า (ซ่อนด้วย `waitingForParts` ของ API) ตั๋วนี้จึงไม่เพิ่มปุ่มซ้ำ แค่ให้เทสต์ครอบ AC-20: ยังมีของค้างคิวแล้วไม่มีปุ่ม พอของเข้าคิวครบก็ซ่อมต่อได้
 - เทสต์สร้าง Work Order, Quotation และ Approval ผ่าน API ในเบราว์เซอร์ของ Owner เพราะหน้าจอ Quotation เป็นของ[ตั๋ว 06](06-web-quotation.md)
+
+Merge ใน [PR #13](https://github.com/JarYin/RepairFlow/pull/13) และ deploy สำเร็จเมื่อ 28 ธ.ค. 2569 ([ผล deploy](https://github.com/JarYin/RepairFlow/actions/runs/52328229059))

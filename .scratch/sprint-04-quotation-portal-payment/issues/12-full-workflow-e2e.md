@@ -68,3 +68,5 @@ AC ที่ไม่มีเทสต์ที่ชื่ออ้างร�
 - ซ้ำซ้อน: `CHANNEL_TEXT` และตัวเลือกช่องทางของ Shop อยู่ที่ `lib/labels.ts` ที่เดียว, `canViewOwnQuotations` ใช้ `canUsePortal` ของ work-orders.policy (quotations เรียก work-orders อยู่แล้ว depcruise ผ่าน), `canInviteCustomers` ย้ายไป `customers.policy.ts` และตรวจที่ `CustomersService` ที่เดียว (`UsersService.issueCustomerLink` ไม่ตรวจซ้ำ ผู้เรียกต้องตรวจและล็อก Customer), `eventType` ของ Contact Task เป็น enum `contactTaskEventSchema` ใน contracts และคอลัมน์ Drizzle ใช้ชนิดเดียวกัน, เว็บใช้ type `InvitedUser` จาก contracts, เว้นบรรทัดใน `completion-notice.ts`, เพิ่ม Customer Portal (Portal) ใน `GLOSSARY.md`
 
 ไม่ได้ทำ: แยก `work-orders.service.ts`, รวม component Quotation ของ Portal กับของพนักงาน, ย้าย NotificationList และไม่แตะตรรกะสิทธิ์ฝั่งเว็บ ตามที่สั่ง
+
+Merge ใน [PR #13](https://github.com/JarYin/RepairFlow/pull/13) และ deploy สำเร็จเมื่อ 28 ธ.ค. 2569 ([ผล deploy](https://github.com/JarYin/RepairFlow/actions/runs/52328229059))

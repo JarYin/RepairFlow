@@ -13,7 +13,7 @@
 - [x] error ของ Approval แสดงข้อความตามสาเหตุ และหน้ากลับมาแสดงข้อมูลเดิม (AC-14, AC-17)
 - [x] หลัง Approval หน้าแสดงสถานะใหม่และยอด Reserved หรือ Part Request (AC-15, AC-16)
 - [x] E2E: Receptionist ส่ง Quotation, บันทึกแทนว่าอนุมัติ และงานเป็น IN_PROGRESS
-- [ ] merge และ deploy
+- [x] merge และ deploy
 
 ## Comments
 
@@ -29,3 +29,5 @@
 - Technician ทุกคนเห็นรายการ Quotation แต่ไม่เห็นฟอร์มและปุ่มตอบ
 
 ยังไม่ได้ทดสอบบนหน้าเว็บ: ใบที่หมดอายุ (ต้องรอข้ามวัน และ API ไม่ให้ส่งวันที่ผ่านมาแล้ว) ครอบคลุมด้วยเทสต์ API ของตั๋ว 03 และเงื่อนไขซ่อนปุ่มใน `quotation-section.tsx` เท่านั้น
+
+Merge ใน [PR #13](https://github.com/JarYin/RepairFlow/pull/13) และ deploy สำเร็จเมื่อ 28 ธ.ค. 2569 ([ผล deploy](https://github.com/JarYin/RepairFlow/actions/runs/52328229059))
