@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
+import { Client } from "pg";
 
 export const PASSWORD = "correct horse battery";
 
@@ -135,3 +136,23 @@ export const quotation = (page: Page, version: string) =>
     .getByRole("list", { name: "Quotations" })
     .getByRole("listitem")
     .filter({ hasText: new RegExp(`^${version} `) });
+
+/**
+ * No route suspends a Shop until ticket 08, so this writes to the Postgres of
+ * compose.yaml. The URL is fixed, so no environment can point a test at Neon.
+ */
+export async function setSuspended(slug: string, suspended: boolean) {
+  const client = new Client({
+    connectionString: "postgres://postgres@127.0.0.1:5432/repairflow",
+  });
+  await client.connect();
+  try {
+    const { rowCount } = await client.query(
+      "UPDATE shops SET suspended_at = CASE WHEN $2 THEN now() END WHERE slug = $1",
+      [slug, suspended],
+    );
+    expect(rowCount).toBe(1);
+  } finally {
+    await client.end();
+  }
+}

@@ -44,6 +44,9 @@ for (const answer of ["approval", "rejection"]) {
   );
 }
 
+// Sprint 5
+CHANGES.push("/api/auth/refresh/revoke");
+
 for (const path of CHANGES) {
   test(`POST ${path} is there`, async ({ request }) => {
     const response = await request.post(path);
@@ -51,3 +54,10 @@ for (const path of CHANGES) {
     expect(response.status()).toBe(403);
   });
 }
+
+// Where the Web sends the Users of a Suspended Shop.
+test("GET /suspended is there", async ({ request }) => {
+  const response = await request.get("/suspended");
+
+  expect(response.status()).toBe(200);
+});
