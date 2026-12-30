@@ -1,4 +1,4 @@
-import { ne, sql } from 'drizzle-orm';
+import { isNull, ne, sql } from 'drizzle-orm';
 import { workOrders } from './work-orders.tables.js';
 
 // What the Work Order list filters by and the Dashboard counts, written once so that
@@ -11,3 +11,6 @@ export const isOverdue = (timezone: string) =>
 
 /** The Device is not back with the Customer, which a CANCELLED one is not either. */
 export const isOpen = () => ne(workOrders.status, 'DELIVERED');
+
+/** No Technician: the Dashboard's row for nobody. */
+export const isUnassigned = () => isNull(workOrders.technicianUserId);

@@ -1,14 +1,14 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { stockMovements } from '../inventory/inventory.tables.js';
+import { markedDefective, movedOnDays } from '../inventory/conditions.js';
 import { payments } from '../payments/payments.tables.js';
 import { onDays } from '../shop-time.js';
 import { statusHistory } from '../work-orders/work-orders.tables.js';
 
 // Which rows each number of the Dashboard is made of. A number and the list of the
 // rows behind it both use these, so that the list adds up to the number.
-// What is true of a Work Order now is in work-orders/conditions.ts, which the Work
-// Order list filters by.
+// What the lists of other modules filter by too is in work-orders/conditions.ts and
+// inventory/conditions.ts.
 
 export interface Period {
   /** Calendar days where the Shop is, both included. */
@@ -23,11 +23,7 @@ export const revenuePayments = (period: Period) =>
 
 /** Repair Damage cost: not Store Damage, not DOA. */
 export const repairDamageMovements = (period: Period) =>
-  and(
-    eq(stockMovements.type, 'MARK_DEFECTIVE'),
-    eq(stockMovements.defectReason, 'REPAIR_DAMAGE'),
-    onDays(stockMovements.createdAt, period, period.timezone),
-  )!;
+  and(markedDefective('REPAIR_DAMAGE'), movedOnDays(period, period.timezone))!;
 
 // A repair is timed between two entries of one Work Order's Status History.
 export const received = alias(statusHistory, 'received');
@@ -47,3 +43,10 @@ export const completedRepairs = (period: Period) =>
     eq(completed.toStatus, 'COMPLETED'),
     onDays(completed.changedAt, period, period.timezone),
   )!;
+
+/**
+ * How long one repair took, in whole seconds. The average is taken of these, so that it
+ * is the average of what the list shows.
+ */
+export const repairSeconds = sql`round(extract(epoch FROM
+  ${completed.changedAt} - ${received.changedAt}))`;

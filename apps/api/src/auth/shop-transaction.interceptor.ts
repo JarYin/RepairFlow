@@ -7,11 +7,11 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { from, lastValueFrom, type Observable } from 'rxjs';
-import type { ActorRequest } from '../actor.js';
+import { ALLOWED_WHEN_SUSPENDED, type ActorRequest } from '../actor.js';
 import { DatabaseService } from '../database/database.service.js';
 import { isDeadlock } from '../database/errors.js';
 import { RETRY_ON_DEADLOCK } from '../retry-on-deadlock.js';
-import { AuthService } from './auth.service.js';
+import { AuthService, refuseSuspended } from './auth.service.js';
 import type { ClaimsRequest } from './request.guard.js';
 
 /**
@@ -42,9 +42,16 @@ export class ShopTransactionInterceptor implements NestInterceptor {
     // Public routes open their own transaction, once they know which Shop.
     if (!claims) return next.handle();
 
+    const allowedWhenSuspended = this.reflector.get<boolean>(
+      ALLOWED_WHEN_SUSPENDED,
+      context.getHandler(),
+    );
     const attempt = () =>
       this.database.runInShopTransaction(claims.shopId, async () => {
-        request.actor = await this.auth.actorFor(claims);
+        const { actor, shop } = await this.auth.sessionFor(claims);
+        // Where the state of the Shop decides what a signed-in request may do.
+        if (!allowedWhenSuspended) refuseSuspended(shop);
+        request.actor = actor;
         // Each call of handle() runs the pipes and the handler again.
         return lastValueFrom(next.handle(), { defaultValue: undefined });
       });

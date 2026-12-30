@@ -9,6 +9,18 @@ import { z } from "zod";
 // Zod would otherwise compile with `new Function`, which the CSP refuses.
 z.config({ jitless: true });
 
+export const SUSPENDED_PATH = "/suspended";
+
+// Getting in says why it was refused where the form is, and getting out must not be
+// interrupted. Any other request comes from a page that a Suspended Shop has no use of.
+const HANDLES_SUSPENDED_ITSELF = new Set([
+  "/api/auth/login",
+  "/api/auth/access-link",
+  "/api/auth/recover",
+  "/api/auth/logout",
+  "/api/auth/refresh/revoke",
+]);
+
 export class ApiFailure extends Error {
   constructor(
     readonly status: number,
@@ -87,6 +99,15 @@ export async function api<T = void>(
     failure = response.ok ? null : await failureOf(response);
   }
 
+  if (
+    failure?.code === "SHOP_SUSPENDED" &&
+    !HANDLES_SUSPENDED_ITSELF.has(path) &&
+    window.location.pathname !== SUSPENDED_PATH
+  ) {
+    // A full load, so nothing of the Shop stays on the screen or in memory.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(SUSPENDED_PATH);
+  }
   if (failure) throw failure;
   return (response.status === 204 ? undefined : await response.json()) as T;
 }

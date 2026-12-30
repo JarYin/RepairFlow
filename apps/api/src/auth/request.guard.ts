@@ -8,7 +8,7 @@ import { Reflector } from '@nestjs/core';
 import { CSRF_HEADER } from '@repairflow/contracts';
 import type { Request } from 'express';
 import { PUBLIC_ROUTE, type PublicOptions } from '../actor.js';
-import { apiError } from '../errors.js';
+import { apiError, badCsrf } from '../errors.js';
 import { AUTH_CONFIG, type AuthConfig } from './auth.config.js';
 import { TokensService, type AccessClaims } from './tokens.service.js';
 
@@ -53,7 +53,7 @@ export class RequestGuard implements CanActivate {
       changes &&
       !this.tokens.isCsrfToken(request.header(CSRF_HEADER), claims.sessionId)
     ) {
-      throw apiError(403, 'BAD_CSRF', 'CSRF token ไม่ถูกต้อง');
+      throw badCsrf();
     }
     request.claims = claims;
     return true;

@@ -44,7 +44,13 @@ import {
   recordAnswerRequestSchema,
   sendQuotationRequestSchema,
 } from './quotations.js';
-import { dashboardSchema, reportPeriodQuerySchema } from './reports.js';
+import {
+  dashboardSchema,
+  repairTimePageSchema,
+  reportPeriodQuerySchema,
+  reportRowsQuerySchema,
+  revenuePageSchema,
+} from './reports.js';
 import {
   accessLinkSchema,
   invitedUserSchema,
@@ -109,6 +115,7 @@ const ROUTES: [Method, string, Operation][] = [
   ['post', '/api/auth/signup', { summary: 'Sign up a Shop with its Owner', status: 201, body: signupRequestSchema, response: signupResponseSchema }],
   ['post', '/api/auth/login', { summary: 'Log in to a Shop', body: loginRequestSchema, response: meSchema }],
   ['post', '/api/auth/refresh', { summary: 'Rotate the refresh token', status: 204 }],
+  ['post', '/api/auth/refresh/revoke', { summary: 'End the session of the refresh token', status: 204 }],
   ['post', '/api/auth/logout', { summary: 'End the session', status: 204 }],
   ['get', '/api/auth/me', { summary: 'The signed-in User and Shop', response: meSchema }],
   ['post', '/api/auth/access-link', { summary: 'Set a password with an invite or reset link', body: useAccessLinkRequestSchema, response: meSchema }],
@@ -158,6 +165,8 @@ const ROUTES: [Method, string, Operation][] = [
   ['post', '/api/portal/work-orders/{id}/quotations/{quotationId}/approval', { summary: 'Approve a Quotation as the Customer, reserving the Parts', status: 201, response: z.array(portalQuotationSchema), idempotent: true }],
   ['post', '/api/portal/work-orders/{id}/quotations/{quotationId}/rejection', { summary: 'Reject a Quotation as the Customer', response: z.array(portalQuotationSchema) }],
   ['get', '/api/reports/dashboard', { summary: "The numbers of the Owner's Dashboard", query: reportPeriodQuerySchema, response: dashboardSchema }],
+  ['get', '/api/reports/revenue', { summary: 'The Payments behind the revenue, newest first', query: reportRowsQuerySchema, response: revenuePageSchema }],
+  ['get', '/api/reports/repair-times', { summary: 'The repairs behind the average repair time, newest first', query: reportRowsQuerySchema, response: repairTimePageSchema }],
 ];
 
 export function buildOpenApiDocument(): ReturnType<typeof createDocument> {

@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { RequestMethod, type INestApplication } from '@nestjs/common';
-import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
-import { ModulesContainer } from '@nestjs/core';
+import type { INestApplication } from '@nestjs/common';
 import type { Client } from 'pg';
 import type { App } from 'supertest/types.js';
-import { PUBLIC_ROUTE } from '../src/actor.js';
+import { keyOf, routes, type Route } from './routes.js';
 import {
   adminClient,
   Browser,
@@ -35,53 +33,6 @@ afterAll(async () => {
   await app.close();
   await admin.end();
 });
-
-interface Route {
-  method: 'get' | 'post' | 'put' | 'patch';
-  path: string;
-  open: boolean;
-}
-
-const METHODS = new Map([
-  [RequestMethod.GET, 'get'],
-  [RequestMethod.POST, 'post'],
-  [RequestMethod.PUT, 'put'],
-  [RequestMethod.PATCH, 'patch'],
-] as const);
-
-const join = (...parts: string[]) =>
-  '/' +
-  parts
-    .flatMap((part) => part.split('/'))
-    .filter(Boolean)
-    .join('/');
-
-/** Every route of every controller, with its path parameters filled in. */
-function routes(): Route[] {
-  const found: Route[] = [];
-  for (const module of app.get(ModulesContainer).values()) {
-    for (const { metatype } of module.controllers.values()) {
-      if (!metatype) continue;
-      const prefix = Reflect.getMetadata(PATH_METADATA, metatype) as string;
-      for (const name of Object.getOwnPropertyNames(metatype.prototype)) {
-        const handler = metatype.prototype[name] as object;
-        const method = METHODS.get(
-          Reflect.getMetadata(METHOD_METADATA, handler),
-        );
-        if (!method) continue;
-        const path = Reflect.getMetadata(PATH_METADATA, handler) as string;
-        found.push({
-          method,
-          path: join('api', prefix, path).replace(/:\w+/g, () => randomUUID()),
-          open:
-            Reflect.hasMetadata(PUBLIC_ROUTE, handler) ||
-            Reflect.hasMetadata(PUBLIC_ROUTE, metatype),
-        });
-      }
-    }
-  }
-  return found;
-}
 
 const ANY_ID = randomUUID();
 
@@ -150,25 +101,22 @@ const BODIES: Record<string, object> = {
   },
 };
 
-const shape = (path: string) => path.replace(/[0-9a-f-]{36}/g, ':id');
-
 const isPortal = (route: Route) => route.path.startsWith('/api/portal/');
 
 describe('routes of the staff', () => {
   it('are found, so the matrix is not empty', () => {
-    expect(routes().length).toBeGreaterThan(40);
+    expect(routes(app).length).toBeGreaterThan(40);
   });
 
   it('refuse a Customer, all of them', async () => {
     const refused: Record<string, number> = {};
-    const staff = routes().filter(
-      (route) =>
-        !route.open && !OWN.has(`${route.method} ${shape(route.path)}`),
+    const staff = routes(app).filter(
+      (route) => !route.open && !OWN.has(keyOf(route)),
     );
     expect(staff.length).toBeGreaterThan(30);
 
     for (const route of staff) {
-      const key = `${route.method} ${shape(route.path)}`;
+      const key = keyOf(route);
       const response = await customer.send(
         route.method,
         route.path,
@@ -192,19 +140,15 @@ describe('routes of the staff', () => {
 
 describe('routes of the Portal', () => {
   it('are found, and each one is in the list of what a Customer may do', () => {
-    const portal = routes().filter(isPortal);
+    const portal = routes(app).filter(isPortal);
     expect(portal.length).toBeGreaterThanOrEqual(5);
-    expect(
-      portal.filter(
-        (route) => !OWN.has(`${route.method} ${shape(route.path)}`),
-      ),
-    ).toEqual([]);
+    expect(portal.filter((route) => !OWN.has(keyOf(route)))).toEqual([]);
   });
 
   it('refuse staff, all of them', async () => {
     const answered: Record<string, number> = {};
-    for (const route of routes().filter(isPortal)) {
-      const key = `${route.method} ${shape(route.path)}`;
+    for (const route of routes(app).filter(isPortal)) {
+      const key = keyOf(route);
       const response = await owner.send(
         route.method,
         route.path,

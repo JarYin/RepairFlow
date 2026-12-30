@@ -8,6 +8,7 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  CSRF_HEADER,
   loginRequestSchema,
   recoverRequestSchema,
   regenerateRecoveryCodesRequestSchema,
@@ -19,7 +20,13 @@ import {
   type UseAccessLinkRequest,
 } from '@repairflow/contracts';
 import type { Request, Response } from 'express';
-import { CurrentActor, forbidUnless, Public, type Actor } from '../actor.js';
+import {
+  AllowedWhenSuspended,
+  CurrentActor,
+  forbidUnless,
+  Public,
+  type Actor,
+} from '../actor.js';
 import { apiError } from '../errors.js';
 import { ZodPipe } from '../validation.js';
 import { AuthService, type SignedIn } from './auth.service.js';
@@ -107,6 +114,24 @@ export class AuthController {
     await this.tokens.setCookies(response, tokens);
   }
 
+  // Public, as refresh is, and under its path, which is the only one the browser sends
+  // the refresh token to. The CSRF token is checked once the session is known.
+  @Public()
+  @Post('refresh/revoke')
+  @HttpCode(204)
+  async revokeRefreshToken(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    await this.auth.revokeByRefreshToken(
+      readCookie(request, REFRESH_COOKIE),
+      (sessionId) =>
+        this.tokens.isCsrfToken(request.header(CSRF_HEADER), sessionId),
+    );
+    this.tokens.clearCookies(response);
+  }
+
+  @AllowedWhenSuspended()
   @Post('logout')
   @HttpCode(204)
   async logOut(

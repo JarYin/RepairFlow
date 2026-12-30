@@ -2,12 +2,16 @@ import { Injectable } from '@nestjs/common';
 import {
   workOrderStatusSchema,
   type Dashboard,
+  type RepairTimePage,
   type ReportPeriodQuery,
+  type ReportRowsQuery,
+  type RevenuePage,
   type WorkOrderStatus,
 } from '@repairflow/contracts';
-import { asc, count, eq, sql } from 'drizzle-orm';
+import { asc, count, desc, eq, sql } from 'drizzle-orm';
 import { forbidUnless, type Actor } from '../actor.js';
 import { DatabaseService } from '../database/database.service.js';
+import { totalCost } from '../inventory/conditions.js';
 import { stockMovements } from '../inventory/inventory.tables.js';
 import { payments } from '../payments/payments.tables.js';
 import { users } from '../users/users.tables.js';
@@ -19,10 +23,15 @@ import {
   received,
   receivedOfCompleted,
   repairDamageMovements,
+  repairSeconds,
   revenuePayments,
   type Period,
 } from './report-conditions.js';
 import { canViewReports } from './reports.policy.js';
+
+export const REPORT_PAGE_SIZE = 20;
+
+const offsetOf = (page: number) => (page - 1) * REPORT_PAGE_SIZE;
 
 /**
  * Reads the tables of other modules and writes nothing (docs/architecture.md). Row
@@ -41,9 +50,80 @@ export class ReportsService {
       workOrdersByStatus: await this.workOrdersByStatus(),
       overdue: await this.overdue(period.timezone),
       openByTechnician: await this.openByTechnician(),
-      averageRepairSeconds: await this.averageRepairSeconds(period),
-      revenueSatang: await this.revenueSatang(period),
+      averageRepairSeconds: (await this.repairFigures(period))
+        .averageRepairSeconds,
+      revenueSatang: (await this.revenueFigures(period)).revenueSatang,
       repairDamageCostSatang: await this.repairDamageCostSatang(period),
+    };
+  }
+
+  /** The Payments that the revenue adds up. */
+  async revenue(actor: Actor, query: ReportRowsQuery): Promise<RevenuePage> {
+    forbidUnless(canViewReports(actor));
+    const period = await this.period(actor.shopTimezone, query);
+    const rows = await this.database.tx
+      .select({
+        id: payments.id,
+        receivedAt: payments.receivedAt,
+        workOrder: { id: workOrders.id, number: workOrders.number },
+        amountSatang: payments.amountSatang,
+        method: payments.method,
+        receivedBy: users.displayName,
+      })
+      .from(payments)
+      .innerJoin(workOrders, eq(workOrders.id, payments.workOrderId))
+      .innerJoin(users, eq(users.id, payments.receivedByUserId))
+      .where(revenuePayments(period))
+      .orderBy(desc(payments.receivedAt), desc(payments.id))
+      .limit(REPORT_PAGE_SIZE)
+      .offset(offsetOf(query.page));
+
+    return {
+      ...period,
+      items: rows.map((row) => ({
+        ...row,
+        receivedAt: row.receivedAt.toISOString(),
+      })),
+      ...(await this.revenueFigures(period)),
+      page: query.page,
+      pageSize: REPORT_PAGE_SIZE,
+    };
+  }
+
+  /** The repairs that the average repair time is of. */
+  async repairTimes(
+    actor: Actor,
+    query: ReportRowsQuery,
+  ): Promise<RepairTimePage> {
+    forbidUnless(canViewReports(actor));
+    const period = await this.period(actor.shopTimezone, query);
+    const rows = await this.database.tx
+      .select({
+        workOrder: { id: workOrders.id, number: workOrders.number },
+        receivedAt: received.changedAt,
+        completedAt: completed.changedAt,
+        repairSeconds: repairSeconds.mapWith(Number),
+      })
+      .from(completed)
+      .innerJoin(received, receivedOfCompleted)
+      .innerJoin(workOrders, eq(workOrders.id, completed.workOrderId))
+      .where(completedRepairs(period))
+      .orderBy(desc(completed.changedAt), desc(completed.workOrderId))
+      .limit(REPORT_PAGE_SIZE)
+      .offset(offsetOf(query.page));
+
+    return {
+      ...period,
+      // Both sides are inner joined, so neither time is null. Drizzle's types lose that
+      // for an aliased table.
+      items: rows.map((row) => ({
+        ...row,
+        receivedAt: row.receivedAt!.toISOString(),
+        completedAt: row.completedAt!.toISOString(),
+      })),
+      ...(await this.repairFigures(period)),
+      page: query.page,
+      pageSize: REPORT_PAGE_SIZE,
     };
   }
 
@@ -105,38 +185,41 @@ export class ReportsService {
     }));
   }
 
+  // Each figure is worked out here for the Dashboard and for the list of its rows,
+  // which also needs how many rows there are.
+
   /** From RECEIVED to COMPLETED, or null when nothing was COMPLETED. */
-  private async averageRepairSeconds(period: Period): Promise<number | null> {
-    const [{ seconds }] = await this.database.tx
+  private async repairFigures(period: Period) {
+    const [figures] = await this.database.tx
       .select({
-        seconds: sql<number | null>`round(extract(epoch FROM
-          avg(${completed.changedAt} - ${received.changedAt})))`.mapWith(
-          Number,
-        ),
+        averageRepairSeconds: sql<
+          number | null
+        >`round(avg(${repairSeconds}))`.mapWith(Number),
+        total: count(),
       })
       .from(completed)
       .innerJoin(received, receivedOfCompleted)
       .where(completedRepairs(period));
-    return seconds;
+    return figures;
   }
 
   // Sums are wider than the integer columns, and arrive from pg as text.
-  private async revenueSatang(period: Period): Promise<number> {
-    const [{ total }] = await this.database.tx
+  private async revenueFigures(period: Period) {
+    const [figures] = await this.database.tx
       .select({
-        total: sql`coalesce(sum(${payments.amountSatang}), 0)`.mapWith(Number),
+        revenueSatang: sql`coalesce(sum(${payments.amountSatang}), 0)`.mapWith(
+          Number,
+        ),
+        total: count(),
       })
       .from(payments)
       .where(revenuePayments(period));
-    return total;
+    return figures;
   }
 
   private async repairDamageCostSatang(period: Period): Promise<number> {
     const [{ total }] = await this.database.tx
-      .select({
-        total: sql`coalesce(sum(${stockMovements.quantity}::bigint
-          * ${stockMovements.unitCostSatang}), 0)`.mapWith(Number),
-      })
+      .select({ total: totalCost })
       .from(stockMovements)
       .where(repairDamageMovements(period));
     return total;

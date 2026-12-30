@@ -8,3 +8,5 @@ export function apiError(
 ): HttpException {
   return new HttpException({ statusCode, code, message }, statusCode);
 }
+
+export const badCsrf = () => apiError(403, 'BAD_CSRF', 'CSRF token ไม่ถูกต้อง');
