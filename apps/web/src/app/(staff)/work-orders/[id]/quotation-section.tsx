@@ -35,10 +35,12 @@ type Decision = "approval" | "rejection";
 export function QuotationSection({
   order,
   path,
+  parts,
   onOrderChange,
 }: {
   order: WorkOrderDetail;
   path: string;
+  parts: WorkOrderParts | undefined;
   onOrderChange: (order: WorkOrderDetail) => void;
 }) {
   const me = useMe();
@@ -172,12 +174,7 @@ export function QuotationSection({
           </div>
         ))}
 
-      <HeldParts
-        path={path}
-        quotations={list ?? []}
-        // A new status or a new answer may have reserved or queued something.
-        refreshOn={`${order.status}:${list?.map((one) => one.status).join()}`}
-      />
+      <HeldParts parts={parts} quotations={list ?? []} />
     </Card>
   );
 }
@@ -235,16 +232,12 @@ function AnswerForm({
  * queued as a Part Request. Reserved is what is still held, so an Issue lowers it.
  */
 function HeldParts({
-  path,
+  parts,
   quotations,
-  refreshOn,
 }: {
-  path: string;
+  parts: WorkOrderParts | undefined;
   quotations: Quotation[];
-  refreshOn: string;
 }) {
-  const { data } = useLoad<WorkOrderParts>(`${path}/parts`, refreshOn);
-
   const approved = new Map<string, string>();
   for (const quotation of quotations) {
     if (quotation.status !== "APPROVED") continue;
@@ -254,7 +247,7 @@ function HeldParts({
       }
     }
   }
-  if (!data || approved.size === 0) return null;
+  if (!parts || approved.size === 0) return null;
 
   const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
   return (
@@ -263,12 +256,12 @@ function HeldParts({
       <ul aria-label="อะไหล่ของงานนี้">
         {[...approved].map(([partId, name]) => {
           const reserved = sum(
-            data.reservations
+            parts.reservations
               .filter((one) => one.part.id === partId)
               .map((one) => one.quantity - one.issuedQuantity - one.releasedQuantity),
           );
           const requested = sum(
-            data.partRequests
+            parts.partRequests
               .filter((one) => one.part.id === partId && one.status === "QUEUED")
               .map((one) => one.quantity - one.allocatedQuantity),
           );

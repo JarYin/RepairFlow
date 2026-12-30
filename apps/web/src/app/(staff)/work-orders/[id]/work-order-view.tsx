@@ -5,6 +5,7 @@ import {
   type InvitedUser,
   type Technician,
   type WorkOrderDetail,
+  type WorkOrderParts,
   type WorkOrderStatus,
 } from "@repairflow/contracts";
 import Link from "next/link";
@@ -56,6 +57,9 @@ export function WorkOrderView({
   const { data: order, error, setData } = useLoad<WorkOrderDetail>(path);
   const [link, setLink] = useState<{ url: string; ends: string }>();
   const technicians = useLoad<Technician[]>("/api/users/technicians");
+  // Read once for the two sections that show it, so that they cannot disagree. A new
+  // status may have reserved, queued or released something.
+  const parts = useLoad<WorkOrderParts>(`${path}/parts`, order?.status);
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -269,7 +273,12 @@ export function WorkOrderView({
         </Card>
       )}
 
-      <QuotationSection order={order} path={path} onOrderChange={setData} />
+      <QuotationSection
+        order={order}
+        path={path}
+        parts={parts.data}
+        onOrderChange={setData}
+      />
 
       <Card title="ผลการซ่อม">
         {order.allowed.editRepairNotes ? (
@@ -291,7 +300,7 @@ export function WorkOrderView({
         )}
       </Card>
 
-      <PartsInWork order={order} />
+      <PartsInWork order={order} parts={parts} />
 
       <Card title={`รูปภาพ ${order.images.length}/${MAX_IMAGES_PER_WORK_ORDER}`}>
         <div className="flex flex-wrap gap-2">
