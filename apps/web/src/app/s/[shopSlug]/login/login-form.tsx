@@ -34,7 +34,7 @@ export function LoginForm({ shopSlug }: { shopSlug: string }) {
   return (
     <Narrow title="เข้าสู่ระบบ">
       <p className="text-sm text-neutral-500">ร้าน {shopSlug}</p>
-      <form className="space-y-3" onSubmit={submit}>
+      <form method="post" className="space-y-3" onSubmit={submit}>
         <Field label="ชื่อผู้ใช้" hint="Customer ใช้เบอร์โทรที่ให้ร้านไว้">
           <Input
             name="loginId"

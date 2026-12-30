@@ -52,7 +52,7 @@ export function SignupForm() {
 
   return (
     <Narrow title="สมัครร้านใหม่">
-      <form className="space-y-3" onSubmit={submit} noValidate>
+      <form method="post" className="space-y-3" onSubmit={submit} noValidate>
         <Field label="ชื่อร้าน" error={errors.shopName?.message}>
           <Input {...register("shopName")} />
         </Field>

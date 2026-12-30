@@ -182,7 +182,11 @@ export function StaffUsers() {
         {codes ? (
           <RecoveryCodes codes={codes} />
         ) : (
-          <form onSubmit={replaceCodes} className="flex items-end gap-3">
+          <form
+            method="post"
+            onSubmit={replaceCodes}
+            className="flex items-end gap-3"
+          >
             <Field label="รหัสผ่านของคุณ" hint="ชุดเดิมจะใช้ไม่ได้">
               <Input
                 name="password"
