@@ -162,6 +162,13 @@ const rowOf = (page: Page, part: string) =>
     .getByRole("row")
     .filter({ has: page.getByRole("cell", { name: part, exact: true }) });
 
+/** A line of the summary under the Quotation, which must agree with the table. */
+const summaryOf = (page: Page, part: string) =>
+  page
+    .getByRole("list", { name: "อะไหล่ของงานนี้" })
+    .getByRole("listitem")
+    .filter({ hasText: `${part}:` });
+
 /** Needed, Reserved, Part Request and Issued of a Part, as the table shows them. */
 async function levelsOf(page: Page, part: string) {
   await rowOf(page, part).waitFor();
@@ -216,6 +223,12 @@ test("the Technician resumes when the Battery arrives, issues, reports one broke
   await technician.getByRole("button", { name: "Issue ที่เลือก" }).click();
   await expect.poll(() => levelsOf(technician, "Screen")).toEqual([2, 0, 0, 2]);
   expect(await levelsOf(technician, "Battery")).toEqual([4, 0, 0, 4]);
+  await expect(summaryOf(technician, "Screen")).toHaveText(
+    "Screen: Reserved 0, Part Request 0",
+  );
+  await expect(summaryOf(technician, "Battery")).toHaveText(
+    "Battery: Reserved 0, Part Request 0",
+  );
   expect(keys).toHaveLength(2);
   expect(keys[0]).toBeTruthy();
   expect(keys[1]).toBe(keys[0]);
@@ -236,6 +249,9 @@ test("the Technician resumes when the Battery arrives, issues, reports one broke
   await technician.getByRole("button", { name: "บันทึกอะไหล่เสีย" }).click();
   // One is out, and the one reserved for it stands in its place.
   await expect.poll(() => levelsOf(technician, "Screen")).toEqual([2, 1, 0, 1]);
+  await expect(summaryOf(technician, "Screen")).toHaveText(
+    "Screen: Reserved 1, Part Request 0",
+  );
 
   // AC-23: one Battery was not needed after all.
   await technician.getByRole("button", { name: "คืนของที่ไม่ใช้" }).click();
@@ -243,6 +259,9 @@ test("the Technician resumes when the Battery arrives, issues, reports one broke
   await technician.getByLabel("จำนวน", { exact: true }).fill("1");
   await technician.getByRole("button", { name: "คืนของ", exact: true }).click();
   await expect.poll(() => levelsOf(technician, "Battery")).toEqual([3, 0, 0, 3]);
+  await expect(summaryOf(technician, "Battery")).toHaveText(
+    "Battery: Reserved 0, Part Request 0",
+  );
 
   // The stock agrees: the Screen on the shelf is the five less two issued, and the
   // replacement reserved. One Screen is in Quarantine.

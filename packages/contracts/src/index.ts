@@ -7,6 +7,7 @@ export * from './notifications.js';
 export * from './payments.js';
 export * from './portal.js';
 export * from './quotations.js';
+export * from './reports.js';
 export * from './users.js';
 export * from './work-order-parts.js';
 export * from './work-orders.js';

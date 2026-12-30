@@ -44,6 +44,7 @@ import {
   recordAnswerRequestSchema,
   sendQuotationRequestSchema,
 } from './quotations.js';
+import { dashboardSchema, reportPeriodQuerySchema } from './reports.js';
 import {
   accessLinkSchema,
   invitedUserSchema,
@@ -157,6 +158,7 @@ const ROUTES: [Method, string, Operation][] = [
   ['get', '/api/portal/work-orders/{id}/quotations', { summary: "Quotations of the Customer's own Work Order, newest first", response: z.array(portalQuotationSchema) }],
   ['post', '/api/portal/work-orders/{id}/quotations/{quotationId}/approval', { summary: 'Approve a Quotation as the Customer, reserving the Parts', status: 201, response: z.array(portalQuotationSchema), idempotent: true }],
   ['post', '/api/portal/work-orders/{id}/quotations/{quotationId}/rejection', { summary: 'Reject a Quotation as the Customer', response: z.array(portalQuotationSchema) }],
+  ['get', '/api/reports/dashboard', { summary: "The numbers of the Owner's Dashboard", query: reportPeriodQuerySchema, response: dashboardSchema }],
 ];
 
 export function buildOpenApiDocument(): ReturnType<typeof createDocument> {

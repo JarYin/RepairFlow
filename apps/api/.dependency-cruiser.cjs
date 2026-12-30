@@ -34,10 +34,19 @@ module.exports = {
       name: 'no-foreign-tables',
       comment:
         'A module queries only its own tables (ADR-0002). Ask the owning module ' +
-        'through its service. reports is the exception once it exists.',
+        'through its service. reports is the exception: it only reads.',
       severity: 'error',
       from: { path: '^src/([^/]+)/', pathNot: '^src/reports/' },
       to: { path: '[.]tables[.]ts$', pathNot: '^src/$1/' },
+    },
+    {
+      name: 'no-calls-into-reports',
+      comment:
+        'reports reads the tables of other modules, so it sits above all of them and ' +
+        'none of them calls it (docs/architecture.md).',
+      severity: 'error',
+      from: { path: '^src/[^/]+/', pathNot: '^src/reports/' },
+      to: { path: '^src/reports/' },
     },
     {
       name: 'no-calls-from-leaf-modules',

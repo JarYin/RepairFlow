@@ -33,8 +33,10 @@ import { apiError } from '../errors.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { containing } from '../like.js';
 import { ContactTasksService } from '../notifications/contact-tasks.service.js';
+import { startOfDay } from '../shop-time.js';
 import { UsersService } from '../users/users.service.js';
 import { CompletionNotice } from './completion-notice.js';
+import { isOverdue } from './conditions.js';
 import { OutstandingBalance } from './outstanding-balance.js';
 import { TRANSITIONS } from './transitions.js';
 import {
@@ -59,15 +61,6 @@ export type WorkOrderRecord = typeof workOrders.$inferSelect;
 type Row = WorkOrderRecord & { overdue: boolean };
 
 export const PAGE_SIZE = 20;
-
-// Past the Promised Date, in the Shop's own calendar, and the repair not finished.
-const isOverdue = (timezone: string) =>
-  sql<boolean>`COALESCE(${workOrders.promisedDate} < (now() AT TIME ZONE ${timezone})::date
-    AND ${workOrders.status} NOT IN ('COMPLETED', 'CANCELLED', 'DELIVERED'), false)`;
-
-// Midnight at the start of that day where the Shop is.
-const startOfDay = (day: string, timezone: string) =>
-  sql`((${day}::date)::timestamp AT TIME ZONE ${timezone})`;
 
 const invalidTransition = (from: WorkOrderStatus, to: WorkOrderStatus) =>
   apiError(
