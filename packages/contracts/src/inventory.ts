@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { requiredText } from './common.js';
+import { calendarDaySchema, givenTogether, inOrder, requiredText } from './common.js';
 
 /** What an integer column holds. */
 export const MAX_SATANG = 2_147_483_647;
@@ -143,10 +143,17 @@ export const stockActionRequestSchema = z.discriminatedUnion('type', [
 ]);
 export type StockActionRequest = z.infer<typeof stockActionRequestSchema>;
 
-export const stockMovementListQuerySchema = z.object({
-  partId: z.uuid().optional(),
-  page: z.coerce.number().int().min(1).max(10000).default(1),
-});
+/** `from` and `to` are days of the Shop's calendar, both included, and come together. */
+export const stockMovementListQuerySchema = z
+  .object({
+    partId: z.uuid().optional(),
+    defectReason: defectReasonSchema.optional(),
+    from: calendarDaySchema.optional(),
+    to: calendarDaySchema.optional(),
+    page: z.coerce.number().int().min(1).max(10000).default(1),
+  })
+  .refine(givenTogether, { path: ['from'], message: 'from and to are given together' })
+  .refine(inOrder, { path: ['from'], message: 'from is after to' });
 export type StockMovementListQuery = z.infer<typeof stockMovementListQuerySchema>;
 
 export const stockMovementSchema = z.object({
@@ -170,6 +177,9 @@ export type StockMovement = z.infer<typeof stockMovementSchema>;
 export const stockMovementPageSchema = z.object({
   items: z.array(stockMovementSchema),
   total: z.number().int(),
+  // Quantity times unit cost of all the filtered movements, not only of this page. A
+  // movement with no cost adds nothing.
+  totalCostSatang: z.number().int(),
   page: z.number().int(),
   pageSize: z.number().int(),
 });

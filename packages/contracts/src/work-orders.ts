@@ -61,6 +61,9 @@ export const workOrderListQuerySchema = z.object({
   overdue: z.enum(['true', 'false']).optional(),
   // Only 'true' filters: the Work Orders with a Customer Contact Task not yet closed.
   openContactTask: z.enum(['true', 'false']).optional(),
+  // Only 'true' filters: not yet DELIVERED, and with no Technician.
+  open: z.enum(['true', 'false']).optional(),
+  unassigned: z.enum(['true', 'false']).optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),
 });
 export type WorkOrderListQuery = z.infer<typeof workOrderListQuerySchema>;

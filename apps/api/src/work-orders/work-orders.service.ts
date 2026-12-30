@@ -36,7 +36,7 @@ import { ContactTasksService } from '../notifications/contact-tasks.service.js';
 import { startOfDay } from '../shop-time.js';
 import { UsersService } from '../users/users.service.js';
 import { CompletionNotice } from './completion-notice.js';
-import { isOverdue } from './conditions.js';
+import { isOpen, isOverdue, isUnassigned } from './conditions.js';
 import { OutstandingBalance } from './outstanding-balance.js';
 import { TRANSITIONS } from './transitions.js';
 import {
@@ -136,6 +136,8 @@ export class WorkOrdersService {
       );
     }
     if (query.overdue === 'true') where.push(isOverdue(timezone));
+    if (query.open === 'true') where.push(isOpen());
+    if (query.unassigned === 'true') where.push(isUnassigned());
     // Tasks belong to another module, so ask it which Work Orders have one open.
     if (query.openContactTask === 'true') {
       where.push(
