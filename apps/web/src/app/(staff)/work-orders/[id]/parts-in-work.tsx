@@ -11,7 +11,7 @@ import type {
 import { useRef, useState, type FormEvent } from "react";
 import { Button, Card, ErrorNote, Field, Input, Select } from "@/components/ui";
 import { api, ApiFailure, errorMessage } from "@/lib/api";
-import { useLoad } from "@/lib/use-load";
+import type { useLoad } from "@/lib/use-load";
 import { useMe } from "../../staff-shell";
 
 // What the API accepts, so a button is not shown for what it would refuse.
@@ -85,14 +85,16 @@ type Form = "return" | "defect";
  * issued, with Issue, returning unused ones and reporting broken ones for those who
  * may. The API checks every request. This only shapes the page.
  */
-export function PartsInWork({ order }: { order: WorkOrderDetail }) {
+export function PartsInWork({
+  order,
+  parts,
+}: {
+  order: WorkOrderDetail;
+  parts: ReturnType<typeof useLoad<WorkOrderParts>>;
+}) {
   const me = useMe().user;
   const path = `/api/work-orders/${order.id}/parts`;
-  // A status change elsewhere on the page moves what may be done here.
-  const { data, error, reload, setData } = useLoad<WorkOrderParts>(
-    path,
-    order.status,
-  );
+  const { data, error, reload, setData } = parts;
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   // The quantity to issue of each Part that is ticked.

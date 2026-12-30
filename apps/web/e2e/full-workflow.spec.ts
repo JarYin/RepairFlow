@@ -218,6 +218,10 @@ test("a Work Order goes from RECEIVED to DELIVERED, each role doing its own part
   ).toHaveCount(0);
   await issue(technician, path, screen);
   await expect.poll(() => levelsOf(technician, screen)).toEqual([1, 0, 0, 1]);
+  // The summary under the Quotation says the same, without a reload.
+  await expect(
+    technician.getByText(`${screen}: Reserved 0, Part Request 0`),
+  ).toBeVisible();
   await technician.getByRole("button", { name: "→ ซ่อมเสร็จ" }).click();
   await expect(technician.getByRole("button", { name: "→ ซ่อมเสร็จ" })).toHaveCount(0);
   // The Technician cannot give the device back.
