@@ -154,10 +154,13 @@ it.each(SHOP_TABLES)('%s: a Shop sees no other Shop', async (table) => {
 });
 
 it('covers every table that has a shop_id', async () => {
+  // platform_usage_stats has a shop_id but holds no Shop data, and app_tenant has
+  // nothing on it (platform-schema.integration-spec.ts).
   const { rows } = await admin.query<{ table_name: string }>(
     `SELECT table_name FROM information_schema.columns
       WHERE table_schema = 'public' AND column_name = 'shop_id'
-        AND table_name NOT LIKE 'rls_test%' AND table_name NOT LIKE 'spike%'`,
+        AND table_name NOT LIKE 'rls_test%' AND table_name NOT LIKE 'spike%'
+        AND table_name <> 'platform_usage_stats'`,
   );
 
   expect(rows.map((row) => row.table_name).sort()).toEqual(SHOP_TABLES);

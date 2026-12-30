@@ -4,4 +4,5 @@
 const DATABASE = process.env.TEST_DATABASE || 'repairflow';
 
 export const APP_TENANT_URL = `postgres://app_tenant@127.0.0.1:5432/${DATABASE}`;
+export const APP_PLATFORM_URL = `postgres://app_platform@127.0.0.1:5432/${DATABASE}`;
 export const ADMIN_URL = `postgres://postgres@127.0.0.1:5432/${DATABASE}`;
