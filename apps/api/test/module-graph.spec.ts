@@ -111,6 +111,28 @@ describe('module graph rules', { timeout: 60_000 }, () => {
     },
   );
 
+  it('lets reports read the tables of other modules', () => {
+    const { exitCode, output } = depcruiseTree({
+      'src/payments/payments.tables.ts': `export const payments = {};\n`,
+      'src/reports/reports.service.ts': `import { payments } from '../payments/payments.tables.js';\nexport const used = payments;\n`,
+      'src/app.module.ts': `import { used } from './reports/reports.service.js';\nexport const app = used;\n`,
+    });
+
+    expect(output).toContain('no dependency violations');
+    expect(exitCode).toBe(0);
+  });
+
+  // reports sits on top of every module it reads, so none may call into it.
+  it('fails when a module calls reports', () => {
+    const { exitCode, output } = depcruiseTree({
+      'src/reports/reports.service.ts': `export class ReportsService {}\n`,
+      'src/payments/payments.service.ts': `import { ReportsService } from '../reports/reports.service.js';\nexport const used = new ReportsService();\n`,
+    });
+
+    expect(output).toContain('no-calls-into-reports');
+    expect(exitCode).not.toBe(0);
+  });
+
   // An import the cruiser cannot follow is an edge it cannot see in a cycle.
   it('fails when a relative import cannot be resolved', () => {
     const { exitCode, output } = depcruiseTree({
