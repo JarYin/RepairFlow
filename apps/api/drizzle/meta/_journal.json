@@ -43,6 +43,13 @@
       "when": 1797430233206,
       "tag": "0005_quotations_and_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798647766886,
+      "tag": "0006_payments_received_at_index",
+      "breakpoints": true
     }
   ]
 }
