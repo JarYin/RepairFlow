@@ -31,6 +31,7 @@ import { IdempotencyService } from '../database/idempotency.service.js';
 import { apiError } from '../errors.js';
 import { containing } from '../like.js';
 import { UsersService } from '../users/users.service.js';
+import { markedDefective, movedOnDays, totalCost } from './conditions.js';
 import {
   canActOnStock,
   canManageParts,
@@ -669,12 +670,16 @@ export class InventoryService {
 
   async movements(
     actor: Actor,
-    { partId, page }: StockMovementListQuery,
+    { partId, defectReason, from, to, page }: StockMovementListQuery,
   ): Promise<StockMovementPage> {
     forbidUnless(canViewStockMovements(actor.role));
-    const condition = partId ? eq(stockMovements.partId, partId) : undefined;
-    const [{ total }] = await this.database.tx
-      .select({ total: count() })
+    const condition = and(
+      partId ? eq(stockMovements.partId, partId) : undefined,
+      defectReason ? markedDefective(defectReason) : undefined,
+      from && to ? movedOnDays({ from, to }, actor.shopTimezone) : undefined,
+    );
+    const [{ total, totalCostSatang }] = await this.database.tx
+      .select({ total: count(), totalCostSatang: totalCost })
       .from(stockMovements)
       .where(condition);
     const rows = await this.database.tx
@@ -706,6 +711,7 @@ export class InventoryService {
         createdAt: movement.createdAt.toISOString(),
       })),
       total,
+      totalCostSatang,
       page,
       pageSize: MOVEMENT_PAGE_SIZE,
     };

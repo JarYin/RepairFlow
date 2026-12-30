@@ -3,7 +3,7 @@ import { DatabaseModule } from '../database/database.module.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsService } from './reports.service.js';
 
-/** The Dashboard. Read only, and no module calls it. */
+/** The Dashboard and the rows behind it. Read only, and no module calls it. */
 @Module({
   imports: [DatabaseModule],
   controllers: [ReportsController],
