@@ -15,7 +15,7 @@
 - [x] รายละเอียด Work Order แสดงว่า Customer มี User หรือไม่ และปุ่มเชิญ (ส่วน A)
 - [x] เทสต์: ลิงก์ใช้ครั้งเดียว หมดอายุ, เบอร์ซ้ำกับ `login_id` เดิมในร้านถูกปฏิเสธ, อีกร้านเข้าถึงไม่ได้
 - [x] เพิ่ม route ใน smoke test
-- [ ] merge และ deploy
+- [x] merge และ deploy
 
 ## Comments
 
@@ -43,3 +43,5 @@
 
 - `UsersService.issueCustomerLink` และ `CustomersService.issueAccessLink` เพราะเป็นการสร้างบัญชีที่ผูกกับเบอร์โทรซึ่งไม่ได้ยืนยันด้วย OTP (ADR-0003) ใครที่ถือลิงก์ก่อนเป็นคนตั้งรหัสผ่าน ร้านต้องส่งลิงก์ให้ถูกคน
 - หน้าเว็บ `/portal` เป็นหน้าว่างชั่วคราว ให้ดูว่าข้อความและโครง header พอใช้ก่อนตั๋ว 11
+
+Merge ใน [PR #13](https://github.com/JarYin/RepairFlow/pull/13) และ deploy สำเร็จเมื่อ 28 ธ.ค. 2569 ([ผล deploy](https://github.com/JarYin/RepairFlow/actions/runs/52328229059)) เจ้าของโปรเจกต์ยืนยันว่าอ่านโค้ดของตั๋วนี้แล้วเมื่อ 28 ธ.ค. 2569

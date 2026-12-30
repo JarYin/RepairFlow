@@ -13,7 +13,7 @@
 - [x] เทสต์: Customer มี User ได้ Notification และไม่เกิด Task, ไม่มี User ได้ Task, การเปลี่ยนเป็น COMPLETED ล้มเหลวกลาง transaction ไม่เกิดทั้งสองอย่าง (ตารางปัญหาข้อ 5)
 - [x] เทสต์: สิทธิ์แบบ matrix และอีกร้านเข้าถึงไม่ได้
 - [x] อัปเดตป้าย Q6 ใน wireframe, ERD และ GLOSSARY
-- [ ] เพิ่ม route ใน smoke test, merge และ deploy
+- [x] เพิ่ม route ใน smoke test, merge และ deploy
 
 ## Comments
 
@@ -39,3 +39,5 @@
 ยังไม่ได้ทำ: เทสต์ปิด Task พร้อมกันสองคน (ยืนยันแค่ปิดซ้ำตามลำดับ) ความถูกต้องของกรณีนี้พึ่ง conditional update ในคำสั่งเดียว
 
 สำหรับ [ตั๋ว 08](08-web-payment-and-contact.md): ส่วน E ของหน้ารายละเอียดอ่านจาก `GET .../contact-tasks` ได้เลย ถ้า Customer มี User จะได้รายการว่าง หน้าเว็บยังไม่มีส่วนนี้ และ API ยังไม่บอกเวลาที่ส่ง Notification ที่ wireframe วาดไว้ (`Notification sent ...`) ตั๋ว 08 ต้องเพิ่มถ้าต้องการ
+
+Merge ใน [PR #13](https://github.com/JarYin/RepairFlow/pull/13) และ deploy สำเร็จเมื่อ 28 ธ.ค. 2569 ([ผล deploy](https://github.com/JarYin/RepairFlow/actions/runs/52328229059))

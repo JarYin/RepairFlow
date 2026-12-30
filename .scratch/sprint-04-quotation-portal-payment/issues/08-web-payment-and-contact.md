@@ -12,7 +12,7 @@
 - [x] ส่วน E: Notification ที่ส่งแล้ว หรือ Task ที่เปิดอยู่พร้อมฟอร์มบันทึกช่องทาง (AC-27, AC-28)
 - [x] ตัวกรองงานที่มี Task ค้างในรายการ Work Order (ตัดได้ถ้าไม่ทัน)
 - [x] E2E: Receptionist รับเงินสองครั้ง, บันทึกการติดต่อ Customer ที่ไม่มี User และคืนเครื่อง
-- [ ] merge และ deploy
+- [x] merge และ deploy
 
 ## Comments
 
@@ -28,3 +28,5 @@
 - เทสต์ยอดติดลบใช้ `route.fulfill` แทนคำตอบของ `GET .../payments` เพราะการไปถึงสถานะนั้นผ่านหน้าเว็บต้องรอส่วน Part ของตั๋ว 07 (Issue แล้วยกเลิกงาน) ตรรกะยอดติดลบทดสอบด้วย integration ของตั๋ว 04 แล้ว
 
 เทสต์ E2E ตั้งใจเขียนก่อนโค้ด แต่รอบแรกที่รันขึ้น stack ไม่ได้ (webServer ของ API ล้มตั้งแต่เริ่ม ไม่ทราบสาเหตุ รันซ้ำแล้วผ่าน) จึงไม่ได้เห็นสถานะ red ของ Playwright ก่อนเขียนส่วนหน้าจอ ส่วนเทสต์ API เห็น red ก่อนเขียนโค้ด
+
+Merge ใน [PR #13](https://github.com/JarYin/RepairFlow/pull/13) และ deploy สำเร็จเมื่อ 28 ธ.ค. 2569 ([ผล deploy](https://github.com/JarYin/RepairFlow/actions/runs/52328229059))
